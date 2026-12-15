@@ -72,8 +72,9 @@ gh issue view 4
 ```
 
 Open an issue before starting work nobody wrote down, and close one with the commit that finishes it: `closes #4` in
-the commit body. An issue labelled `blocked` waits for the maintainer to remove that label — do not start it, and do not
-work around it. Never close an issue the work did not finish.
+the commit body. Use `refs #4` to name an issue that stays open — a migration, a mention, a partial step. An issue
+labelled `blocked` waits for the maintainer to remove that label — do not start it, and do not work around it. Never
+close an issue the work did not finish.
 
 ## Commits and publishing
 
