@@ -35,6 +35,5 @@
     "changes",
     "desktop"
   ],
-  "homepage": "https://github.com/igors/opencode-changes-panel",
   "prepublishOnly": "npm run build"
 }
