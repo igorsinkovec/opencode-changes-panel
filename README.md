@@ -2,6 +2,8 @@
 
 An OpenCode Desktop panel called **Changes**: the changed files of a workspace, one row each, with a **viewed** checkbox, an Open button and a `⋯` menu. Clicking a row expands its diff, drawn with [@pierre/diffs](https://www.npmjs.com/package/@pierre/diffs) — the same library the app's own review panel uses.
 
+It is inspired by the Changes panel of the Claude desktop app and follows that panel's layout and behaviour, but it is not an exact clone.
+
 The checklist is the point: OpenCode's built-in panel shows diffs but forgets which files you have already read. This one remembers, per session, and says `Changes 3/39` in its tab.
 
 ## What it does
