@@ -2,6 +2,14 @@
   "name": "opencode-changes-panel",
   "version": "0.1.0",
   "private": true,
+  "description": "An OpenCode Desktop panel that lists a session's changed files and keeps a per-file viewed mark.",
+  "keywords": [
+    "opencode",
+    "opencode-plugin",
+    "diff",
+    "changes",
+    "desktop"
+  ],
   "type": "module",
   "exports": {
     ".": "./src/index.ts",
@@ -27,13 +35,13 @@
     "vite": "7.2.2",
     "vite-plugin-solid": "2.11.10"
   },
-  "description": "An OpenCode Desktop panel that lists a session's changed files and keeps a per-file viewed mark.",
-  "keywords": [
-    "opencode",
-    "opencode-plugin",
-    "diff",
-    "changes",
-    "desktop"
-  ],
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/igorsinkovec/opencode-changes-panel.git"
+  },
+  "homepage": "https://github.com/igorsinkovec/opencode-changes-panel#readme",
+  "bugs": {
+    "url": "https://github.com/igorsinkovec/opencode-changes-panel/issues"
+  },
   "prepublishOnly": "npm run build"
 }
