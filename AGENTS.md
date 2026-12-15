@@ -1,7 +1,7 @@
 # AGENTS.md
 
-How an agent works in this repository. `README.md` says what the project is; `BACKLOG.md` says what is left; this file
-says how to change things. The rules in `~/Projects/AGENTS.md` still apply — this file adds to them, it does not repeat
+How an agent works in this repository. `README.md` says what the project is; the GitHub issues say what is left; this
+file says how to change things. The rules in `~/Projects/AGENTS.md` still apply — this file adds to them, it does not repeat
 them.
 
 ## What this is
@@ -62,14 +62,21 @@ with a workspace that has changes.
   claim to replace the built-in review panel, because a plugin cannot.
 - **No fake data, no placeholder rows, no controls that do nothing.** What is not built is not shown.
 
-## Backlog
+## Issues
 
-`BACKLOG.md` holds open items only. Add an item before starting work on something nobody wrote down, and close it with
-the commit that finishes it (`closes CP-4`). Never reorder, reword or delete a line the maintainer wrote without being
-asked; ticking a box is theirs to do.
+The backlog is GitHub Issues on `igorsinkovec/opencode-changes-panel`, not a file in the tree:
+
+```sh
+gh issue list --state open --json number,title,labels
+gh issue view 4
+```
+
+Open an issue before starting work nobody wrote down, and close one with the commit that finishes it: `closes #4` in
+the commit body. An issue labelled `blocked` waits for the maintainer to remove that label — do not start it, and do not
+work around it. Never close an issue the work did not finish.
 
 ## Commits and publishing
 
-Imperative subject line, no full stop: `Add a viewed checkbox to the file rows`. Reference the item when one exists.
-The package is not published yet: `"private": true` stays until the maintainer decides on a licence, and the version
-stays `0.1.0` until the first release. `npm run build` runs before a publish through `prepublishOnly`.
+Imperative subject line, no full stop: `Add a viewed checkbox to the file rows`. Reference the issue when there is one.
+The package is not published and waits on issue #6, which is blocked on the licence: `"private": true` stays, and the
+version stays `0.1.0` until the maintainer unblocks it. `npm run build` runs before a publish through `prepublishOnly`.
