@@ -1,28 +1,28 @@
 import { Command, MenuItem, Panel, Style, type MountedSession, type PanelTab, type Plugin } from "@opencode/plugin/gui"
 import { Changes } from "@opencode/plugin/gui/review"
 import type { definition } from "./definition"
-import { ChangesPanel } from "./panel"
-import { patchHash } from "./state"
+import { ReviewedFilesPanel } from "./panel"
+import { pickFiles, patchHash } from "./state"
 import { style } from "./style"
 
 export const setup: Plugin.Setup<typeof definition> = (ctx) => {
-  const key = `${ctx.id}:changes`
+  const key = `${ctx.id}:files`
   const changes = ctx.use(Changes)
   let current: MountedSession | undefined
 
   const tab: PanelTab = {
-    id: "changes",
+    id: "files",
     get title() {
       const session = current
       const live = changes()
 
-      if (!session || live.status !== "active") return ctx.t("panel.title")
+      if (!session || live.status !== "active") return ctx.t("panel.tab")
 
-      const files = live.value.diffs(session)
+      const files = pickFiles(live.value, session)
       const reviewed = ctx.stores.viewed(session).value ?? {}
       const viewed = files.filter((file) => reviewed[file.file] === patchHash(file.patch)).length
 
-      return files.length > 0 ? `${ctx.t("panel.title")} ${viewed}/${files.length}` : ctx.t("panel.title")
+      return files.length > 0 ? `${ctx.t("panel.tab")} ${viewed}/${files.length}` : ctx.t("panel.tab")
     },
     closable: "compact",
     fallback: true,
@@ -31,14 +31,14 @@ export const setup: Plugin.Setup<typeof definition> = (ctx) => {
   ctx.add(Style, style)
 
   ctx.add(Panel, {
-    id: "changes",
+    id: "files",
     region: "side",
     list: (input) => {
       current = input.session
 
-      return input.open.includes("changes") ? [tab] : []
+      return input.open.includes("files") ? [tab] : []
     },
-    render: (props) => <ChangesPanel session={props.session} screen={props.screen} />,
+    render: (props) => <ReviewedFilesPanel session={props.session} screen={props.screen} />,
   })
 
   ctx.add(MenuItem, (): MenuItem => {
@@ -46,7 +46,7 @@ export const setup: Plugin.Setup<typeof definition> = (ctx) => {
 
     return {
       menu: "session.panel",
-      id: "changes",
+      id: "files",
       title: ctx.t("panel.title"),
       icon: "review",
       opened: !!session && ctx.layout.state(key, session) !== "closed",

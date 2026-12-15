@@ -1,20 +1,19 @@
-import { Changes } from "@opencode/plugin/gui/review"
 import { For, Show, createEffect, createSignal, onCleanup } from "solid-js"
 import { usePlugin, type PanelProps } from "@opencode/plugin/gui"
+import { Changes } from "@opencode/plugin/gui/review"
 import type { definition } from "./definition"
 import { Diff, parsePatch, patchLineCount } from "./diff"
-import { FileRow, type ChangedFile, type FileActions } from "./row"
-import { patchHash } from "./state"
+import { FileRow, type FileActions } from "./row"
+import { pickFiles, patchHash, type ChangedFile } from "./state"
 
 /** Above this many lines a diff is not drawn in the panel; the built-in Changes view shows it instead. */
 const MAX_RENDERED_LINES = 1200
 
 const EDITORS = ["Visual Studio Code", "Cursor", "Zed"]
 
-export function ChangesPanel(props: Pick<PanelProps, "session" | "screen">) {
+export function ReviewedFilesPanel(props: Pick<PanelProps, "session" | "screen">) {
   const ctx = usePlugin<typeof definition>()
   const changes = ctx.use(Changes)
-  const [mode, setMode] = createSignal<"all" | "uncommitted">("all")
   const [expanded, setExpanded] = createSignal<string>()
   const [editors, setEditors] = createSignal<readonly string[]>([])
 
@@ -26,15 +25,10 @@ export function ChangesPanel(props: Pick<PanelProps, "session" | "screen">) {
 
   const store = () => ctx.stores.viewed(props.session)
   const viewedMap = () => store().value ?? {}
-
   const files = (): readonly ChangedFile[] => {
     const live = active()
 
-    if (!live) return []
-
-    const list = mode() === "uncommitted" ? (live.details(props.session) ?? []) : live.diffs(props.session)
-
-    return list as readonly ChangedFile[]
+    return live ? pickFiles(live, props.session) : []
   }
 
   const isViewed = (file: ChangedFile) => viewedMap()[file.file] === patchHash(file.patch)
@@ -52,7 +46,13 @@ export function ChangesPanel(props: Pick<PanelProps, "session" | "screen">) {
 
     if (!live) return
 
-    onCleanup(live.watch(props.screen, mode() === "uncommitted" ? "details" : "tree"))
+    const stopTree = live.watch(props.screen, "tree")
+    const stopDetails = live.watch(props.screen, "details")
+
+    onCleanup(() => {
+      stopTree()
+      stopDetails()
+    })
   })
 
   createEffect(() => {
@@ -88,24 +88,13 @@ export function ChangesPanel(props: Pick<PanelProps, "session" | "screen">) {
     file.more ? ctx.t("panel.truncated") : ctx.t("panel.large", { count: patchLineCount(file.patch) })
 
   return (
-    <div class="reviewed">
-      <div class="reviewed-toolbar">
+    <div class="viewed">
+      <div class="viewed-toolbar">
         <span>{ctx.t("panel.progress", { viewed: viewedCount(), count: files().length })}</span>
-        <div class="reviewed-toolbar-spacer" />
-        <ctx.ui.Menu
-          label={ctx.t(mode() === "all" ? "panel.all" : "panel.uncommitted")}
-          trigger="button"
-          items={[
-            { label: ctx.t("panel.all"), onSelect: () => setMode("all") },
-            { label: ctx.t("panel.uncommitted"), onSelect: () => setMode("uncommitted") },
-          ]}
-        />
       </div>
       <Show
         when={files().length > 0}
-        fallback={
-          <div class="reviewed-note">{ctx.t(active()?.ready(props.session) ? "panel.empty" : "panel.loading")}</div>
-        }
+        fallback={<div class="viewed-note">{ctx.t(active()?.ready(props.session) ? "panel.empty" : "panel.loading")}</div>}
       >
         <For each={files()}>
           {(file) => (
@@ -123,7 +112,7 @@ export function ChangesPanel(props: Pick<PanelProps, "session" | "screen">) {
                 <Show
                   when={!file.more && patchLineCount(file.patch) <= MAX_RENDERED_LINES}
                   fallback={
-                    <div class="reviewed-note">
+                    <div class="viewed-note">
                       {note(file)}{" "}
                       <ctx.ui.Button
                         variant="ghost"

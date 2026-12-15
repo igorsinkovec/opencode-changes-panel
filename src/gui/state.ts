@@ -1,3 +1,26 @@
+import type { SessionRef } from "@opencode/plugin/gui"
+import type { Changes } from "@opencode/plugin/gui/review"
+
+export interface ChangedFile {
+  readonly file: string
+  readonly patch: string
+  readonly additions: number
+  readonly deletions: number
+  readonly status: "added" | "deleted" | "modified"
+  /** The server sent only part of this file's diff. */
+  readonly more?: true
+}
+
+/**
+ * The files to review: the Changes panel's current review mode, and the workspace's uncommitted changes when that mode
+ * has nothing to show. A workspace whose session recorded no edits still has its working tree to review.
+ */
+export function pickFiles(changes: Changes, session: SessionRef): readonly ChangedFile[] {
+  const diffs = changes.diffs(session)
+
+  return (diffs.length > 0 ? diffs : (changes.details(session) ?? [])) as readonly ChangedFile[]
+}
+
 /** A short, stable hash of a patch: the reviewed mark is tied to the exact diff that was reviewed. */
 export function patchHash(patch: string): string {
   let hash = 0x811c9dc5

@@ -67,40 +67,40 @@ export function FileRow(props: {
 
   return (
     <div
-      class="reviewed-row"
+      class="viewed-row"
       data-viewed={String(props.viewed)}
       onClick={(event) => {
-        if ((event.target as HTMLElement).closest(".reviewed-actions, .reviewed-check") === null) props.onToggle()
+        if ((event.target as HTMLElement).closest(".viewed-actions, .viewed-check") === null) props.onToggle()
       }}
     >
       <input
-        class="reviewed-check"
+        class="viewed-check"
         type="checkbox"
         checked={props.viewed}
         aria-label={ctx.t(props.viewed ? "row.viewed" : "row.unviewed")}
         onClick={(event) => event.stopPropagation()}
         onChange={(event) => props.actions.markViewed(event.currentTarget.checked)}
       />
-      <span class="reviewed-status" data-status={props.file.status}>
+      <span class="viewed-status" data-status={props.file.status}>
         {BADGE[props.file.status]}
       </span>
-      <span class="reviewed-path" title={props.file.file}>
+      <span class="viewed-path" title={props.file.file}>
         <Show when={props.previous}>
           {(previous) => (
             <>
-              <span class="reviewed-dir">{splitPath(previous()).dir}</span>
-              <span class="reviewed-dir">{splitPath(previous()).name}</span>
-              <span class="reviewed-dir"> → </span>
+              <span class="viewed-dir">{splitPath(previous()).dir}</span>
+              <span class="viewed-dir">{splitPath(previous()).name}</span>
+              <span class="viewed-dir"> → </span>
             </>
           )}
         </Show>
-        <span class="reviewed-dir">{path().dir}</span>
-        <span class="reviewed-name">{path().name}</span>
+        <span class="viewed-dir">{path().dir}</span>
+        <span class="viewed-name">{path().name}</span>
       </span>
-      <span class="reviewed-counts">
-        <span class="reviewed-add">+{props.file.additions}</span> <span class="reviewed-del">−{props.file.deletions}</span>
+      <span class="viewed-counts">
+        <span class="viewed-add">+{props.file.additions}</span> <span class="viewed-del">−{props.file.deletions}</span>
       </span>
-      <div class="reviewed-actions" onClick={(event) => event.stopPropagation()}>
+      <div class="viewed-actions" onClick={(event) => event.stopPropagation()}>
         <Show when={!gone()}>
           <ctx.ui.Tooltip value={ctx.t("row.open")}>
             <ctx.ui.IconButton icon="open-file" label={ctx.t("row.open")} size="small" onClick={props.actions.open} />

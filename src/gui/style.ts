@@ -1,5 +1,5 @@
 export const style = `
-.reviewed {
+.viewed {
   display: flex;
   flex-direction: column;
   height: 100%;
@@ -8,7 +8,7 @@ export const style = `
   font-size: 12px;
 }
 
-.reviewed-toolbar {
+.viewed-toolbar {
   position: sticky;
   top: 0;
   z-index: 1;
@@ -21,11 +21,11 @@ export const style = `
   color: var(--color-text-weak, inherit);
 }
 
-.reviewed-toolbar-spacer {
+.viewed-toolbar-spacer {
   flex: 1;
 }
 
-.reviewed-row {
+.viewed-row {
   display: flex;
   align-items: center;
   gap: 6px;
@@ -34,16 +34,16 @@ export const style = `
   color: var(--color-text-base, inherit);
 }
 
-.reviewed-row:hover {
+.viewed-row:hover {
   background: var(--color-surface-base-hover, rgba(127, 127, 127, 0.08));
 }
 
-.reviewed-row[data-viewed="true"] .reviewed-name,
-.reviewed-row[data-viewed="true"] .reviewed-dir {
+.viewed-row[data-viewed="true"] .viewed-name,
+.viewed-row[data-viewed="true"] .viewed-dir {
   opacity: 0.55;
 }
 
-.reviewed-check {
+.viewed-check {
   flex: none;
   width: 13px;
   height: 13px;
@@ -52,7 +52,7 @@ export const style = `
   cursor: pointer;
 }
 
-.reviewed-status {
+.viewed-status {
   flex: none;
   width: 12px;
   font-variant-numeric: tabular-nums;
@@ -60,15 +60,15 @@ export const style = `
   color: var(--color-text-weak, inherit);
 }
 
-.reviewed-status[data-status="added"] {
+.viewed-status[data-status="added"] {
   color: var(--color-icon-diff-add-base, #3fb950);
 }
 
-.reviewed-status[data-status="deleted"] {
+.viewed-status[data-status="deleted"] {
   color: var(--color-icon-diff-delete-base, #f85149);
 }
 
-.reviewed-path {
+.viewed-path {
   flex: 1;
   min-width: 0;
   overflow: hidden;
@@ -83,30 +83,30 @@ export const style = `
   cursor: pointer;
 }
 
-.reviewed-dir {
+.viewed-dir {
   color: var(--color-text-weak, #888);
 }
 
-.reviewed-name {
+.viewed-name {
   font-weight: 500;
 }
 
-.reviewed-counts {
+.viewed-counts {
   flex: none;
   font-variant-numeric: tabular-nums;
   color: var(--color-text-weak, inherit);
   white-space: nowrap;
 }
 
-.reviewed-add {
+.viewed-add {
   color: var(--color-icon-diff-add-base, #3fb950);
 }
 
-.reviewed-del {
+.viewed-del {
   color: var(--color-icon-diff-delete-base, #f85149);
 }
 
-.reviewed-actions {
+.viewed-actions {
   flex: none;
   display: flex;
   align-items: center;
@@ -114,17 +114,17 @@ export const style = `
   opacity: 0.6;
 }
 
-.reviewed-row:hover .reviewed-actions,
-.reviewed-row[data-viewed="false"] .reviewed-actions {
+.viewed-row:hover .viewed-actions,
+.viewed-row[data-viewed="false"] .viewed-actions {
   opacity: 1;
 }
 
-.reviewed-diff {
+.viewed-diff {
   border-bottom: 1px solid var(--color-border-weak-base, rgba(127, 127, 127, 0.2));
   background: var(--color-background-base, transparent);
 }
 
-.reviewed-note {
+.viewed-note {
   padding: 8px 12px;
   color: var(--color-text-weak, inherit);
 }

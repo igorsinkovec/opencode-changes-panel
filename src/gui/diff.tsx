@@ -62,5 +62,5 @@ export function Diff(props: { patch: string; themeType: "light" | "dark" }) {
 
   onCleanup(() => instance?.cleanUp())
 
-  return <div class="reviewed-diff" ref={host} />
+  return <div class="viewed-diff" ref={host} />
 }
