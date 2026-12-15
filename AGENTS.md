@@ -1,83 +1,75 @@
 # AGENTS.md
 
-How an agent works in this repository. `README.md` says what the project is; the GitHub issues say what is left; this
-file says how to change things. The rules in `~/Projects/AGENTS.md` still apply — this file adds to them, it does not repeat
-them.
-
-## What this is
-
-One OpenCode Desktop GUI plugin, published as `opencode-changes-panel`. It adds a side panel called **Changes**: the
-workspace's changed files, one row each, with a viewed checkbox that the app's built-in review panel does not have. The
-plugin id is `changes-panel`; the panel and its tab are titled **Changes**.
-
-The app loads the plugin from this directory, listed in `~/.config/opencode/opencode.json`. `npm run watch` rebuilds
-`dist/gui-experimental.cjs`, and the app reloads the panel on each rebuild — no restart, and no restart of the session.
-
-## Commands
-
-```sh
-npm install
-npm run build          # one CommonJS bundle at dist/gui-experimental.cjs
-npm run watch          # rebuild on every change, which reloads the panel in the app
-npm run typecheck      # tsc against the SDK types
-node scripts/gen-langs.mjs   # regenerate src/langs.ts after editing the language list
-```
-
-There are no tests. The verification loop is: `npm run typecheck`, `npm run build`, then look at the panel in the app
-with a workspace that has changes.
-
-## Where things live
-
-| File | What it owns |
-| --- | --- |
-| `src/index.ts` | The server part. It exists only to give the plugin its id; nothing goes in it beyond that. |
-| `src/gui.tsx` | The `./gui-experimental` entry: `Plugin.define` over the definition and the window setup. |
-| `src/gui/definition.ts` | Declared stores and every user-visible string, in `i18n.en`. |
-| `src/gui/window.tsx` | What the plugin contributes: the panel, its tab title, the `+` menu item, the command. |
-| `src/gui/panel.tsx` | The list, the accordion, the diff guard, and the actions wiring. |
-| `src/gui/row.tsx` | One file row: checkbox, badge, path, counts, Open, `⋯` menu. |
-| `src/gui/diff.tsx` | `@pierre/diffs` rendering, the parse cache, and the language fallback. |
-| `src/gui/state.ts` | `pickFiles`, the patch hash, path splitting. |
-| `src/gui/style.ts` | All CSS, as one string registered through `Style`. |
-| `src/langs.ts` | Generated. The only place grammars are listed. |
-| `src/stub-*.ts` | Stubs that keep megabytes out of the bundle. |
+Instructions for AI coding agents working in this repository.
+`CLAUDE.md` is a symlink to this file, so edit `AGENTS.md`.
+It holds only the rules an agent cannot work out from the code; people start at `README.md`, and the GitHub issues say what is left.
 
 ## Rules
 
-- **One backlog item at a time.** Do what `BACKLOG.md` names and nothing else; no scaffolding for later items.
-- **Use only what the installed SDK exports.** `@opencode/plugin` is pinned to the app's version (2.2.5). Bump it only
-  when the target app moves, and re-read the types: `Ui` here has `Icon`, `Button`, `IconButton`, `Tooltip` and `Menu`,
-  and no `Select`, `Switch`, `TextInput` or `Dialog`.
-- **Every string goes through `ctx.t`,** with its English entry in `definition.ts`. No literals in components.
-- **Never draw a diff by hand.** It is `@pierre/diffs` with `pierre-light`/`pierre-dark`, which is what makes the panel
-  agree with the app. Keep `parsePatch`'s cache, and keep the 1200-line guard before rendering.
-- **Keep the bundle small.** A new dependency is a size decision: build before and after. The aliases in
-  `vite.config.ts` exist to stop Shiki's full grammar table, its themes and two unused tokenizers from being inlined —
-  removing one needs a measured reason.
-- **A new language goes into `scripts/gen-langs.mjs`,** never into `src/langs.ts` by hand. A file whose language is not
-  in the set must render as plain text, not fail.
-- **Styles live in `style.ts`,** in `viewed-*` classes, using the app's CSS variables where one exists rather than a
-  hard-coded colour.
-- **Do not touch the app's panel state.** Read the `Changes` contract (`diffs`, `details`, `watch`, `focus`); never
-  claim to replace the built-in review panel, because a plugin cannot.
-- **No fake data, no placeholder rows, no controls that do nothing.** What is not built is not shown.
+- Work on one issue at a time and do only what it asks.
+  Build nothing for later issues.
+- No fake data, placeholder rows or controls that do nothing: what is not built is left out.
+- Do not document folders, tools or behaviour that do not exist.
+- Use only what the installed `@opencode/plugin` SDK exports; check its types before using a component or a field.
+  Bump the SDK only when the app it targets moves.
+- Every user-visible string goes through `ctx.t`, with its English entry in the plugin definition.
+- Render diffs only with `@pierre/diffs`, so the panel matches the app; keep its parse cache and the size guard.
+- Keep the bundle small: a new dependency is a size decision, so build before and after and say what it cost.
+  Remove an alias in `vite.config.ts` only with a measured reason.
+- A new language goes through `scripts/gen-langs.mjs`, never into the generated `src/langs.ts` by hand.
+  A language outside the set must still render, as plain text.
+- Styles live in `style.ts`, in `viewed-*` classes, with the app's CSS variables instead of hard-coded colours.
+- Do not touch the app's panel state: read the `Changes` contract and never claim to replace the built-in review panel, because a plugin cannot.
+- Nothing goes in `src/index.ts` beyond the plugin id.
+
+## Before you finish
+
+- `npm run typecheck` and `npm run build` pass.
+- Look at the panel in the app with a workspace that has changes; `npm run watch` reloads it on every rebuild.
+- In a worktree, run `npm install` first.
+  The app loads the plugin from one configured directory, so a build in a worktree reaches the app only if that directory is the worktree; otherwise check the panel from the configured checkout.
 
 ## Issues
 
-The backlog is GitHub Issues on `igorsinkovec/opencode-changes-panel`, not a file in the tree:
+- The backlog is GitHub Issues, not a file in the tree: `gh issue list`, `gh issue view <number>`.
+- All work begins with an issue.
+  Never start work on your own: no branch, no edit and no commit without an issue that names it.
+  If no open issue describes the work asked for, offer to open one, and open it only when the operator asks; never open or edit an issue on your own initiative.
+- The exception is an operator who explicitly asks for work without an issue; the commit then names no issue, and the reply says so.
+  Finding something to fix while working is not that permission: offer an issue for it and leave it alone.
+- An issue labelled `blocked` waits for the maintainer to remove that label; do not start it and do not work around it.
+- Close an issue with the commit that finishes it: `closes #4` in the commit body.
+  Use `refs #4` for an issue that stays open: a migration, a mention, a partial step.
+  Never close an issue the work did not finish.
 
-```sh
-gh issue list --state open --json number,title,labels
-gh issue view 4
-```
+## Conventions
 
-Open an issue before starting work nobody wrote down, and close one with the commit that finishes it: `closes #4` in
-the commit body. Use `refs #4` to name an issue that stays open — a migration, a mention, a partial step. An issue
-labelled `blocked` waits for the maintainer to remove that label — do not start it, and do not work around it. Never
-close an issue the work did not finish.
+- Issue title: sentence case, no full stop, the outcome in the imperative: `Preview deleted files`.
+  A question that needs the maintainer's answer starts with `Decide`: `Decide the ⋯ menu order`.
+  No prefixes such as `feat:` or `[panel]`.
+- Labels: one area label that already exists; a new area is a new label, created with the issue that needs it.
+  `blocked` is the maintainer's to set.
+- Branch: `<issue-number>-<short-name>`, lowercase, hyphens, the short name taken from the issue title and at most four words: `2-preview-deleted-files`.
+  One branch per issue, cut from `master`.
+  For work an operator asked for without an issue, the branch is `<short-name>`.
+- Worktree folder: `opencode-changes-panel-<issue-number>-<short-name>`, beside the main folder, not inside it; for work without an issue, `opencode-changes-panel-<short-name>`.
+- Commit: [Conventional Commits](https://www.conventionalcommits.org/en/v1.0.0/), `<type>(<scope>): <summary>`, for example `feat(panel): add a viewed checkbox to the file rows`.
+  The summary is imperative, lowercase, with no full stop.
+  The scope is the issue's area label, or `repo` when the change belongs to none.
+  The body names the issue; the subject never does.
 
-## Commits and publishing
+  | Type | Use for |
+  | --- | --- |
+  | `feat` | a new feature |
+  | `fix` | a bug fix |
+  | `docs` | documentation only |
+  | `refactor` | a code change that is neither a feature nor a fix |
+  | `build` | build system, dependencies, tools |
+  | `chore` | anything else that does not touch the product |
 
-Imperative subject line, no full stop: `Add a viewed checkbox to the file rows`. Reference the issue when there is one.
-The package is not published and waits on issue #6, which is blocked on the licence: `"private": true` stays, and the
-version stays `0.1.0` until the maintainer unblocks it. `npm run build` runs before a publish through `prepublishOnly`.
+## Documentation
+
+- Docs change in the same commit as the behaviour they describe.
+- `README.md` says what the plugin is, how to install it and how to develop it; this file holds rules only.
+  A fact that can be read from the code, the `package.json` scripts or the issues goes in neither.
+- One sentence per line in Markdown, so a change to one sentence is a change to one line.
