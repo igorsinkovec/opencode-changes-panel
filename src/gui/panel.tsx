@@ -1,20 +1,25 @@
-import { For, Show, createEffect, createSignal, onCleanup } from "solid-js"
+import { For, Show, createEffect, createMemo, createSignal, onCleanup } from "solid-js"
 import { usePlugin, type PanelProps } from "@opencode/plugin/gui"
 import { Changes } from "@opencode/plugin/gui/review"
 import type { definition } from "./definition"
-import { Diff, patchLineCount, previousName } from "./diff"
+import { Diff, estimatedHeight, patchLineCount, previousName } from "./diff"
+import { NearView } from "./near-view"
 import { FileRow, type FileActions } from "./row"
 import { pickFiles, patchHash, type ChangedFile } from "./state"
 
 /** Above this many lines a diff is not drawn in the panel; the built-in Changes view shows it instead. */
 const MAX_RENDERED_LINES = 1200
 
+/** The height of a note row, which stands for a diff that is not drawn. */
+const NOTE_HEIGHT = 40
+
 const EDITORS = ["Visual Studio Code", "Cursor", "Zed"]
 
 export function ReviewedFilesPanel(props: Pick<PanelProps, "session" | "screen">) {
   const ctx = usePlugin<typeof definition>()
   const changes = ctx.use(Changes)
-  const [expanded, setExpanded] = createSignal<string>()
+  /** The files the user opened or folded by hand. Any other file is open until it is viewed. */
+  const [folds, setFolds] = createSignal<ReadonlyMap<string, boolean>>(new Map())
   const [editors, setEditors] = createSignal<readonly string[]>([])
 
   const active = () => {
@@ -25,20 +30,45 @@ export function ReviewedFilesPanel(props: Pick<PanelProps, "session" | "screen">
 
   const store = () => ctx.stores.viewed(props.session)
   const viewedMap = () => store().value ?? {}
-  const files = (): readonly ChangedFile[] => {
+  const files = createMemo((): readonly ChangedFile[] => {
     const live = active()
 
     return live ? pickFiles(live, props.session) : []
-  }
+  })
+  const byPath = createMemo(() => new Map(files().map((file) => [file.file, file])))
+  // Rows are kept by path, so an update to the change set does not redraw every open diff.
+  const paths = createMemo(() => files().map((file) => file.file), [], {
+    equals: (a, b) => a.length === b.length && a.every((path, i) => path === b[i]),
+  })
 
   const isViewed = (file: ChangedFile) => viewedMap()[file.file] === patchHash(file.patch)
   const viewedCount = () => files().filter(isViewed).length
 
+  const isOpen = (file: ChangedFile) => folds().get(file.file) ?? !isViewed(file)
+
+  const setOpen = (path: string, open: boolean) => setFolds((prev) => new Map(prev).set(path, open))
+  const setAllOpen = (open: boolean) => setFolds(new Map(paths().map((path) => [path, open])))
+
+  // A changed mark decides again whether the file is open: viewed folds it.
   const markViewed = (file: ChangedFile, viewed: boolean) => {
     store().update((draft) => {
       if (viewed) draft[file.file] = patchHash(file.patch)
       else delete draft[file.file]
     })
+    setFolds((prev) => {
+      const next = new Map(prev)
+
+      next.delete(file.file)
+
+      return next
+    })
+  }
+
+  const markAllViewed = () => {
+    store().update((draft) => {
+      for (const file of files()) draft[file.file] = patchHash(file.patch)
+    })
+    setFolds(new Map())
   }
 
   createEffect(() => {
@@ -84,51 +114,71 @@ export function ReviewedFilesPanel(props: Pick<PanelProps, "session" | "screen">
 
   const themeType = () => (ctx.appearance.mode() === "dark" ? "dark" : "light")
 
-  const note = (file: ChangedFile) =>
-    file.more ? ctx.t("panel.truncated") : ctx.t("panel.large", { count: patchLineCount(file.patch) })
+  const note = (file: ChangedFile) => (
+    <div class="viewed-note">
+      {file.more ? ctx.t("panel.truncated") : ctx.t("panel.large", { count: patchLineCount(file.patch) })}{" "}
+      <ctx.ui.Button variant="ghost" size="small" onClick={() => active()?.focus(props.session, file.file)}>
+        {ctx.t("panel.show")}
+      </ctx.ui.Button>
+    </div>
+  )
+
+  const body = (file: () => ChangedFile) => (
+    <Show when={!file().more} fallback={note(file())}>
+      <NearView height={estimatedHeight(file().patch, MAX_RENDERED_LINES) ?? NOTE_HEIGHT}>
+        <Show when={patchLineCount(file().patch) <= MAX_RENDERED_LINES} fallback={note(file())}>
+          <Diff patch={file().patch} maxLines={MAX_RENDERED_LINES} themeType={themeType()} />
+        </Show>
+      </NearView>
+    </Show>
+  )
+
+  const tool = (
+    label: "action.expandAll" | "action.collapseAll" | "action.markAllRead",
+    icon: "expand" | "collapse" | "check",
+    disabled: () => boolean,
+    onClick: () => void,
+  ) => (
+    <ctx.ui.Tooltip value={ctx.t(label)}>
+      <ctx.ui.IconButton icon={icon} label={ctx.t(label)} size="small" disabled={disabled()} onClick={onClick} />
+    </ctx.ui.Tooltip>
+  )
+
+  const none = () => files().length === 0
 
   return (
     <div class="viewed">
       <div class="viewed-toolbar">
-        <span>{ctx.t("panel.progress", { viewed: viewedCount(), count: files().length })}</span>
+        <span class="viewed-progress">{ctx.t("panel.progress", { viewed: viewedCount(), count: files().length })}</span>
+        {tool("action.expandAll", "expand", none, () => setAllOpen(true))}
+        {tool("action.collapseAll", "collapse", none, () => setAllOpen(false))}
+        {tool("action.markAllRead", "check", () => viewedCount() === files().length, markAllViewed)}
       </div>
       <Show
         when={files().length > 0}
         fallback={<div class="viewed-note">{ctx.t(active()?.ready(props.session) ? "panel.empty" : "panel.loading")}</div>}
       >
-        <For each={files()}>
-          {(file) => (
-            <>
-              <FileRow
-                file={file}
-                viewed={isViewed(file)}
-                expanded={expanded() === file.file}
-                previous={previousName(file.patch)}
-                editors={editors()}
-                actions={actions(file)}
-                onToggle={() => setExpanded(expanded() === file.file ? undefined : file.file)}
-              />
-              <Show when={expanded() === file.file}>
-                <Show
-                  when={!file.more && patchLineCount(file.patch) <= MAX_RENDERED_LINES}
-                  fallback={
-                    <div class="viewed-note">
-                      {note(file)}{" "}
-                      <ctx.ui.Button
-                        variant="ghost"
-                        size="small"
-                        onClick={() => active()?.focus(props.session, file.file)}
-                      >
-                        {ctx.t("panel.show")}
-                      </ctx.ui.Button>
-                    </div>
-                  }
-                >
-                  <Diff patch={file.patch} themeType={themeType()} />
-                </Show>
-              </Show>
-            </>
-          )}
+        <For each={paths()}>
+          {(path) => {
+            // Keeps the last value while a file that left the list is being removed.
+            const file = createMemo((last: ChangedFile) => byPath().get(path) ?? last, byPath().get(path)!)
+            const open = createMemo(() => isOpen(file()))
+
+            return (
+              <>
+                <FileRow
+                  file={file()}
+                  viewed={isViewed(file())}
+                  expanded={open()}
+                  previous={previousName(file().patch)}
+                  editors={editors()}
+                  actions={actions(file())}
+                  onToggle={() => setOpen(path, !open())}
+                />
+                <Show when={open()}>{body(file)}</Show>
+              </>
+            )
+          }}
         </For>
       </Show>
     </div>

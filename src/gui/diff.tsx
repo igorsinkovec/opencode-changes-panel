@@ -6,7 +6,7 @@ import {
   setLanguageOverride,
   type FileDiffMetadata,
 } from "@pierre/diffs"
-import { createEffect, onCleanup } from "solid-js"
+import { createEffect, createMemo, onCleanup } from "solid-js"
 import { bundledLanguageIds } from "../langs"
 import { perPatch } from "./patch-cache"
 
@@ -44,13 +44,28 @@ export function patchLineCount(patch: string): number {
   return parsePatch(patch)?.unifiedLineCount ?? 0
 }
 
+/** The library's default line height. */
+const LINE_HEIGHT = 20
+
+const patchRows = perPatch((patch) => patch.split("\n").length)
+
+/** About how tall a patch will be drawn, without parsing it; undefined when it is probably above the size limit. */
+export function estimatedHeight(patch: string, maxLines: number): number | undefined {
+  const rows = patchRows(patch)
+
+  return rows > maxLines ? undefined : rows * LINE_HEIGHT
+}
+
 /** One file's diff, drawn with the library the app's own Changes panel uses. */
-export function Diff(props: { patch: string; themeType: "light" | "dark" }) {
+export function Diff(props: { patch: string; maxLines: number; themeType: "light" | "dark" }) {
   let host!: HTMLDivElement
   let instance: FileDiff | undefined
 
+  // An update to the change set must not redraw a diff whose patch text is the same.
+  const patch = createMemo(() => props.patch)
+
   createEffect(() => {
-    const file = parsePatch(props.patch)
+    const file = parsePatch(patch())
     const themeType = props.themeType
 
     instance?.cleanUp()
@@ -59,11 +74,16 @@ export function Diff(props: { patch: string; themeType: "light" | "dark" }) {
 
     if (!file) return
 
+    // Holds the room until the library has drawn, which waits for the highlighter the first time.
+    host.style.minHeight = `${estimatedHeight(patch(), props.maxLines) ?? 0}px`
     instance = new FileDiff({
       theme: DEFAULT_THEMES,
       themeType,
       disableFileHeader: true,
       overflow: "scroll",
+      onPostRender: () => {
+        host.style.minHeight = ""
+      },
     })
     instance.render({ fileDiff: file, containerWrapper: host })
   })

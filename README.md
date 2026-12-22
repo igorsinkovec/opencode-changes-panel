@@ -11,8 +11,11 @@ It is modelled on the Changes panel of the Claude desktop app and follows its la
 
 - **Rows**: chevron, file type icon, file name and directory, then `+N −M` counts (zero is left out), a viewed check, an Open button and a `⋯` menu.
   The names of added and deleted files are coloured, and a renamed file shows old → new.
-- **Diff on click**: one file at a time, drawn with [@pierre/diffs](https://www.npmjs.com/package/@pierre/diffs), the library the app's own review panel uses.
+- **Diffs**: files are open by default, and clicking a row folds or opens it.
+  Each is drawn when it comes into view, with [@pierre/diffs](https://www.npmjs.com/package/@pierre/diffs), the library the app's own review panel uses.
+- **Toolbar**: expand all, collapse all and mark all as viewed.
 - **Viewed marks** are kept per session, per file path, together with a hash of the patch you marked.
+  A viewed file is folded.
   A file that changes again goes back to not viewed.
 - **`⋯` menu**: Copy diff, Attach as context (puts the file on your next prompt), Mark as viewed or not viewed, Open file (the app's file view), Open in VS Code, Cursor or Zed (only installed ones are listed), Show in Finder.
 
@@ -55,7 +58,7 @@ When that mode has nothing to show, it falls back to the workspace's uncommitted
 - **Large diffs**: a diff above the size limit is not drawn; the panel offers **Show in Changes** instead.
 - **Truncated diffs**: when the server sends part of a diff, the panel says so and offers the built-in view.
 - **Images and binaries** are not previewed; only patch text is.
-- **Keyboard**: expanding a diff needs the mouse; rows are not keyboard-operable.
+- **Keyboard**: folding and opening a diff needs the mouse; rows are not keyboard-operable.
 - **Committing** empties the uncommitted fallback list, and with it the viewed marks for those files.
 - The plugin cannot replace or hide the built-in Changes tab; it is a second side tab.
 
