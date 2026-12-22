@@ -45,6 +45,10 @@ const trimmedPatch = perPatch((patch) => {
   return trimPatchContext(unmarked, CONTEXT_LINES)
 })
 
+/**
+ * The old and new file, read back from a whole-file patch. The folded lines are not drawn until a fold is expanded, but
+ * the trimmed patch no longer holds them, so the library takes them from here.
+ */
 function fileVersions(patch: string): { before: string; after: string } {
   let before = ""
   let after = ""
