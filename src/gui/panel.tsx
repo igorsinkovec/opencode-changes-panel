@@ -1,11 +1,12 @@
 import { For, Show, createEffect, createMemo, createSignal, on, onCleanup } from "solid-js"
 import { usePlugin, type PanelProps } from "@opencode/plugin/gui"
 import { Changes } from "@opencode/plugin/gui/review"
-import { commitFiles, listCommits, type Commit, type Workspace } from "./commits"
+import { OutputTooLarge, commitFiles, listCommits, type Commit, type Workspace } from "./commits"
 import { CommitList, type Loaded } from "./commit-list"
 import type { definition } from "./definition"
 import { Diff, estimatedHeight, patchLineCount, previousName } from "./diff"
 import { NearView } from "./near-view"
+import { holdPatches } from "./patch-cache"
 import { FileRow, type FileActions } from "./row"
 import { SideColumn } from "./side-column"
 import { markKey, pickFiles, patchHash, type ChangedFile } from "./state"
@@ -21,6 +22,9 @@ const NARROW_WIDTH = 560
 
 /** A burst of changes to the working tree reads the commits once. */
 const RELOAD_MS = 1000
+
+/** The pointer coming back over the list reads the commits again only after this long. */
+const POINT_RELOAD_MS = 5000
 
 const EDITORS = ["Visual Studio Code", "Cursor", "Zed"]
 
@@ -63,6 +67,7 @@ export function ReviewedFilesPanel(props: Pick<PanelProps, "session" | "screen">
   // Only the latest request may answer: the user may have picked something else meanwhile.
   let listRequest = 0
   let diffRequest = 0
+  let listReadAt = 0
 
   const showCommit = (picked: Commit | undefined) => {
     const request = ++diffRequest
@@ -78,7 +83,9 @@ export function ReviewedFilesPanel(props: Pick<PanelProps, "session" | "screen">
       (value) => request === diffRequest && setCommitDiff({ value }),
       (error) => {
         console.error(error)
-        if (request === diffRequest) setCommitDiff({ failed: true })
+        if (request !== diffRequest) return
+
+        setCommitDiff(error instanceof OutputTooLarge ? { failed: true, tooLarge: true } : { failed: true })
       },
     )
   }
@@ -89,6 +96,7 @@ export function ReviewedFilesPanel(props: Pick<PanelProps, "session" | "screen">
 
     if (!at) return
 
+    listReadAt = Date.now()
     listCommits(at).then(
       (value) => request === listRequest && setCommits({ value }),
       (error) => {
@@ -144,6 +152,37 @@ export function ReviewedFilesPanel(props: Pick<PanelProps, "session" | "screen">
       { defer: true },
     ),
   )
+
+  // A reworded or empty commit changes no file, so the list is also read again when one could have been made: a turn of
+  // the agent or a branch switch ended, the window came back to the front, or the pointer came over the list.
+  const reload = () => {
+    if (listShown()) loadCommits()
+  }
+  createEffect(() => {
+    const data = props.session.server.data
+    const id = props.session.id
+    const turnEnded = (event: { data: { sessionID: string } }) => event.data.sessionID === id && reload()
+    const stops = [
+      data.on("session.execution.succeeded", turnEnded),
+      data.on("session.execution.failed", turnEnded),
+      data.on("session.execution.interrupted", turnEnded),
+      data.on("vcs.branch.updated", (event) => event.location?.directory === workspace()?.directory && reload()),
+    ]
+
+    window.addEventListener("focus", reload)
+    onCleanup(() => {
+      for (const stop of stops) stop()
+      window.removeEventListener("focus", reload)
+    })
+  })
+  const reloadOnPoint = () => {
+    if (Date.now() - listReadAt > POINT_RELOAD_MS) reload()
+  }
+
+  createEffect(() => {
+    holdPatches(commitDiff()?.value ?? [])
+    onCleanup(() => holdPatches([]))
+  })
 
   const measure = (element: HTMLDivElement) => {
     const observer = new ResizeObserver(([entry]) => {
@@ -241,7 +280,7 @@ export function ReviewedFilesPanel(props: Pick<PanelProps, "session" | "screen">
   }
 
   const actions = (file: ChangedFile): FileActions => ({
-    copy: () => void ctx.system.copy(file.patch),
+    copy: () => void ctx.system.copy(file.source ?? file.patch),
     attach: () => props.screen.composer.attach({ type: "file", path: file.file, commentID: crypto.randomUUID() }),
     open: () => openFile(file.file),
     reveal: () => void ctx.desktop?.reveal(absolute(file.file)),
@@ -294,6 +333,7 @@ export function ReviewedFilesPanel(props: Pick<PanelProps, "session" | "screen">
 
   const emptyText = () => {
     if (!commit()) return ctx.t(active()?.ready(props.session) ? "panel.empty" : "panel.loading")
+    if (commitDiff()?.tooLarge) return ctx.t("panel.commitTooLarge")
     if (commitDiff()?.failed) return ctx.t("panel.commitFailed")
 
     return ctx.t(commitDiff()?.value ? "panel.commitEmpty" : "panel.loading")
@@ -371,6 +411,7 @@ export function ReviewedFilesPanel(props: Pick<PanelProps, "session" | "screen">
             open={sectionOpen()}
             onToggle={() => setSectionOpen(!sectionOpen())}
             onSelect={pickCommit}
+            onPoint={reloadOnPoint}
           />
         </SideColumn>
       </Show>

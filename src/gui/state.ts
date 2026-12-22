@@ -5,6 +5,8 @@ import { perPatch, trimPatchCaches } from "./patch-cache"
 export interface ChangedFile {
   readonly file: string
   readonly patch: string
+  /** Git's own text, where `patch` is put together for drawing. */
+  readonly source?: string
   readonly additions: number
   readonly deletions: number
   readonly status: "added" | "deleted" | "modified"

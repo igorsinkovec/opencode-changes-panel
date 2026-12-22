@@ -7,6 +7,8 @@ import type { definition } from "./definition"
 export interface Loaded<T> {
   readonly value?: T
   readonly failed?: true
+  /** It failed because there is too much of it to read. */
+  readonly tooLarge?: true
 }
 
 const UNITS: readonly [Intl.RelativeTimeFormatUnit, number][] = [
@@ -34,6 +36,8 @@ export function CommitList(props: {
   open: boolean
   onToggle(): void
   onSelect(commit: Commit | undefined): void
+  /** The pointer came over the list. */
+  onPoint(): void
 }) {
   const ctx = usePlugin<typeof definition>()
 
@@ -52,7 +56,7 @@ export function CommitList(props: {
         <span class="viewed-section-count">{props.commits.value?.length}</span>
       </button>
       <Show when={props.open}>
-        <div class="viewed-commits">
+        <div class="viewed-commits" onPointerEnter={props.onPoint}>
           <button type="button" class="viewed-commit" aria-current={!props.selected} onClick={() => props.onSelect(undefined)}>
             <span>{ctx.t("commits.all")}</span>
           </button>

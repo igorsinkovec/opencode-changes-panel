@@ -25,6 +25,9 @@ export interface Workspace {
 const BRANCH_LIMIT = 100
 const NO_BASE_LIMIT = 20
 
+/** A commit whose diff is longer than this is not read into the panel. */
+const MAX_OUTPUT_BYTES = 10 * 1024 * 1024
+
 const COMMAND_TIMEOUT = 30_000
 const PAGE_BYTES = 65_536
 const POLL_MS = 50
@@ -34,7 +37,9 @@ const WHOLE_FILE_LINES = 1200
 
 const HASH = /^(?:[0-9a-f]{40}|[0-9a-f]{64})$/
 /** A full ref name without anything a shell would read as more than text. */
-const REF = /^refs\/(?:heads|remotes)\/[\p{L}\p{N}_.\/+-]+$/u
+const REF = /^refs\/(?:heads|remotes)\/[\p{L}\p{M}\p{N}_.\/+-]+$/u
+
+export class OutputTooLarge extends Error {}
 
 /** Runs one command in the workspace and returns its whole output. */
 async function run({ server, directory }: Workspace, command: string): Promise<string> {
@@ -60,6 +65,7 @@ async function run({ server, directory }: Workspace, command: string): Promise<s
       const { data } = await client.shell.output({ id, location, cursor, limit: PAGE_BYTES })
 
       if (data.truncated) throw new Error(`${command}: output truncated`)
+      if (data.size > MAX_OUTPUT_BYTES) throw new OutputTooLarge(`${command}: ${data.size} bytes`)
 
       output += data.output
 
@@ -98,11 +104,16 @@ export async function listCommits(workspace: Workspace): Promise<readonly Commit
     findBase(workspace),
   ])
   // The default branch's base can be its own upstream, which would list only what is not pushed.
-  const base = found?.name === vcs.data?.branch?.current ? undefined : found
+  let base = found?.name === vcs.data?.branch?.current ? undefined : found
 
-  if (base && !REF.test(base.ref)) throw new Error(`unexpected base ref: ${base.ref}`)
+  // A name a shell could read as more than text never goes into a command; the branch is listed as one without a base.
+  if (base && !REF.test(base.ref)) {
+    console.warn(`base ref not used: ${base.ref}`)
+    base = undefined
+  }
 
-  const range = base ? `-n ${BRANCH_LIMIT} ${base.ref}..HEAD` : `-n ${NO_BASE_LIMIT} HEAD`
+  // --ignore-missing lists nothing, without failing, in a repository that has no commit yet.
+  const range = base ? `-n ${BRANCH_LIMIT} ${base.ref}..HEAD` : `-n ${NO_BASE_LIMIT} --ignore-missing HEAD`
   const output = await run(
     workspace,
     `git --no-pager log -z --no-show-signature --no-color --encoding=UTF-8 --format=%H%x00%h%x00%an%x00%at%x00%s ${range} --`,
@@ -141,6 +152,9 @@ export async function commitFiles(workspace: Workspace, hash: string): Promise<r
     workspace,
     "git --no-pager -c core.quotepath=off show --no-color --no-ext-diff --no-textconv --no-show-signature" +
       " --format= --patch --diff-merges=first-parent --find-renames --unified=1000000" +
+      // Settings of the user's git must not change what is parsed, and a viewed mark must not change as the
+      // repository grows and git's short hashes get longer.
+      " --submodule=short --full-index" +
       ` --src-prefix=a/ --dst-prefix=b/ ${hash} --`,
   )
 
@@ -148,24 +162,72 @@ export async function commitFiles(workspace: Workspace, hash: string): Promise<r
 }
 
 export function parseShow(output: string): readonly ChangedFile[] {
-  return output
-    .split(/^(?=diff --git )/m)
-    .filter((patch) => patch.startsWith("diff --git "))
-    .map(parseFile)
+  const files = new Map<string, ChangedFile>()
+
+  // Only a line feed ends a line of git's output. A multiline regex would also split on a carriage return or U+2028
+  // inside a file's content, and so invent files out of it.
+  for (const patch of output.split(/(?<=\n)(?=diff --git )/)) {
+    if (!patch.startsWith("diff --git ")) continue
+
+    const file = parseFile(patch)
+    const first = files.get(file.file)
+
+    // Git shows a change of a file's type, as to a symlink, as its deletion and then its addition.
+    files.set(file.file, first ? changedType(first, file) : file)
+  }
+
+  return [...files.values()]
+}
+
+/** The start of the first hunk, or -1. */
+function hunkStart(patch: string): number {
+  const at = patch.indexOf("\n@@ ")
+
+  return at === -1 ? -1 : at + 1
 }
 
 function parseFile(patch: string): ChangedFile {
-  const start = patch.search(/^@@ /m)
-  const header = start === -1 ? patch : patch.slice(0, start)
+  const start = hunkStart(patch)
+  const header = (start === -1 ? patch : patch.slice(0, start)).split("\n")
   const lines = start === -1 ? [] : patch.slice(start).split("\n")
-  const status = /^new file mode /m.test(header) ? "added" : /^deleted file mode /m.test(header) ? "deleted" : "modified"
+  const added = header.some((line) => line.startsWith("new file mode "))
+  const deleted = header.some((line) => line.startsWith("deleted file mode "))
 
   return {
-    file: filePath(header, status === "deleted"),
+    file: filePath(header, deleted),
     patch: lines.length > WHOLE_FILE_LINES ? trim(patch) : patch,
     additions: lines.filter((line) => line.startsWith("+")).length,
     deletions: lines.filter((line) => line.startsWith("-")).length,
-    status,
+    status: added ? "added" : deleted ? "deleted" : "modified",
+  }
+}
+
+/** One modification out of a deletion and an addition of the same path, so it is one row and draws both sides. */
+function changedType(before: ChangedFile, after: ChangedFile): ChangedFile {
+  const mode = (patch: string, kind: string) => new RegExp(`\n${kind} file mode (\\d+)\n`).exec(patch)?.[1]
+  const body = (patch: string) => {
+    const start = hunkStart(patch)
+
+    return start === -1 ? "" : patch.slice(patch.indexOf("\n", start) + 1)
+  }
+  const range = (count: number) => `${count === 0 ? 0 : 1},${count}`
+  const side = (patch: string, marker: string) => patch.split("\n").find((line) => line.startsWith(marker))
+  const lines = body(before.patch) + body(after.patch)
+
+  return {
+    file: after.file,
+    patch: [
+      before.patch.slice(0, before.patch.indexOf("\n")),
+      `old mode ${mode(before.patch, "deleted")}`,
+      `new mode ${mode(after.patch, "new")}`,
+      side(before.patch, "--- ") ?? `--- a/${after.file}`,
+      side(after.patch, "+++ ") ?? `+++ b/${after.file}`,
+      lines ? `@@ -${range(before.deletions)} +${range(after.additions)} @@\n${lines}` : "",
+    ].join("\n"),
+    source: before.patch + after.patch,
+    additions: after.additions,
+    deletions: before.deletions,
+    status: "modified",
   }
 }
 
@@ -175,15 +237,20 @@ function trim(patch: string): string {
 }
 
 /** The path a file has after the commit, or had before it when the commit deleted it. */
-function filePath(header: string, deleted: boolean): string {
-  const named =
-    /^rename to (.+)$/m.exec(header)?.[1] ??
-    (deleted ? /^--- (.+?)\t?$/m : /^\+\+\+ (.+?)\t?$/m).exec(header)?.[1]
+function filePath(header: readonly string[], deleted: boolean): string {
+  const after = (marker: string) => header.find((line) => line.startsWith(marker))?.slice(marker.length)
+  const renamed = after("rename to ")
+
+  // Unlike the other lines, this one has the path without the a/ or b/ prefix.
+  if (renamed) return unquote(renamed)
+
+  // Git ends the line of a path with a space in it with a tab.
+  const named = after(deleted ? "--- " : "+++ ")?.replace(/\t$/, "")
 
   if (named) return unquote(named).replace(/^[ab]\//, "")
 
   // A binary or mode-only change names the file only in its first line, the same path twice.
-  const both = header.slice("diff --git ".length, header.indexOf("\n"))
+  const both = header[0]!.slice("diff --git ".length)
 
   return unquote(both.slice(Math.floor(both.length / 2) + 1)).replace(/^b\//, "")
 }

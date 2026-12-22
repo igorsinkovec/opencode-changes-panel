@@ -21,6 +21,7 @@ export const definition = Plugin.define({
       "panel.show": "Show in Changes",
       "panel.commitEmpty": "This commit changes no files.",
       "panel.commitFailed": "Could not read this commit.",
+      "panel.commitTooLarge": "This commit is too large to show here.",
       "commits.title": "Commits",
       "commits.show": "Show commits",
       "commits.hide": "Hide commits",
