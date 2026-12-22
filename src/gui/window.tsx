@@ -8,6 +8,7 @@ import { style } from "./style"
 export const setup: Plugin.Setup<typeof definition> = (ctx) => {
   const key = `${ctx.id}:files`
   const changes = ctx.use(Changes)
+  // One shared variable is safe: the host app allows a single session.
   let current: MountedSession | undefined
 
   const tab: PanelTab = {

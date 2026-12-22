@@ -8,17 +8,10 @@ import {
 } from "@pierre/diffs"
 import { createEffect, onCleanup } from "solid-js"
 import { bundledLanguageIds } from "../langs"
-
-const PARSED = new Map<string, FileDiffMetadata | undefined>()
+import { perPatch } from "./patch-cache"
 
 /** The first file of a patch, parsed once per patch text so reopening a row costs nothing. */
-export function parsePatch(patch: string): FileDiffMetadata | undefined {
-  const cached = PARSED.get(patch)
-
-  if (cached !== undefined || PARSED.has(patch)) return cached
-
-  if (PARSED.size > 200) PARSED.clear()
-
+export const parsePatch = perPatch((patch): FileDiffMetadata | undefined => {
   const file = parsePatchFiles(patch)[0]?.files[0]
 
   if (file) {
@@ -27,10 +20,25 @@ export function parsePatch(patch: string): FileDiffMetadata | undefined {
     if (!bundledLanguageIds.has(language)) setLanguageOverride(file, "text")
   }
 
-  PARSED.set(patch, file)
-
   return file
+})
+
+/**
+ * Whether the parser can find a previous name in a patch: git says so with a similarity line, a plain patch with two
+ * different names in its header.
+ */
+function mayBeRename(patch: string): boolean {
+  if (/^similarity index /m.test(patch)) return true
+  if (/^diff --git /m.test(patch)) return false
+
+  const from = /^---\s+([^\t\r\n]+)/m.exec(patch)?.[1]
+  const to = /^\+\+\+\s+([^\t\r\n]+)/m.exec(patch)?.[1]
+
+  return from !== to && from !== "/dev/null" && to !== "/dev/null"
 }
+
+/** The name a renamed file had before. Only a rename's patch is parsed for it. */
+export const previousName = perPatch((patch) => (mayBeRename(patch) ? parsePatch(patch)?.prevName : undefined))
 
 export function patchLineCount(patch: string): number {
   return parsePatch(patch)?.unifiedLineCount ?? 0

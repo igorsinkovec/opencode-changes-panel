@@ -21,10 +21,6 @@ export const style = `
   color: var(--color-text-weak, inherit);
 }
 
-.viewed-toolbar-spacer {
-  flex: 1;
-}
-
 .viewed-row {
   display: flex;
   align-items: center;
@@ -64,7 +60,6 @@ export const style = `
   gap: 6px;
   overflow: hidden;
   white-space: nowrap;
-  cursor: pointer;
 }
 
 .viewed-name,

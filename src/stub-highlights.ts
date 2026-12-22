@@ -2,7 +2,7 @@
 // JavaScript engine the app uses. The backend is only reachable through a dynamic import that would otherwise
 // inline a WebAssembly tokenizer and its whole lexer table, so it is replaced by this stub.
 const unused = (): never => {
-  throw new Error("opencode-viewed: the highlights backend is not bundled")
+  throw new Error("opencode-changes-panel: the highlights backend is not bundled")
 }
 
 export const codeToTokens = unused

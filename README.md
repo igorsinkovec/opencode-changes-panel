@@ -55,6 +55,7 @@ When that mode has nothing to show, it falls back to the workspace's uncommitted
 - **Large diffs**: a diff above the size limit is not drawn; the panel offers **Show in Changes** instead.
 - **Truncated diffs**: when the server sends part of a diff, the panel says so and offers the built-in view.
 - **Images and binaries** are not previewed; only patch text is.
+- **Keyboard**: expanding a diff needs the mouse; rows are not keyboard-operable.
 - **Committing** empties the uncommitted fallback list, and with it the viewed marks for those files.
 - The plugin cannot replace or hide the built-in Changes tab; it is a second side tab.
 

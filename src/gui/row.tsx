@@ -3,17 +3,7 @@ import { usePlugin } from "@opencode/plugin/gui"
 import type { UiMenuItem } from "@opencode/plugin/gui"
 import type { definition } from "./definition"
 import { FileIcon } from "./file-icon"
-import { splitPath } from "./state"
-
-export interface ChangedFile {
-  readonly file: string
-  readonly patch: string
-  readonly additions: number
-  readonly deletions: number
-  readonly status: "added" | "deleted" | "modified"
-  /** The server sent only part of this file's diff. */
-  readonly more?: true
-}
+import { splitPath, type ChangedFile } from "./state"
 
 export interface FileActions {
   copy(): void
