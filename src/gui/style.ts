@@ -14,11 +14,21 @@ export const style = `
   z-index: 1;
   display: flex;
   align-items: center;
-  gap: 8px;
-  padding: 6px 10px;
+  gap: 2px;
+  padding: 4px 8px 4px 10px;
   background: var(--color-background-base, transparent);
   border-bottom: 1px solid var(--color-border-weak-base, rgba(127, 127, 127, 0.2));
   color: var(--color-text-weak, inherit);
+}
+
+.viewed-progress {
+  flex: 1;
+  min-width: 0;
+}
+
+/* The rows and diffs scroll with the panel; a flex column would otherwise shrink them. */
+.viewed > * {
+  flex: none;
 }
 
 .viewed-row {
@@ -122,8 +132,8 @@ export const style = `
 }
 
 .viewed-check svg {
-  width: 14px;
-  height: 14px;
+  width: 16px;
+  height: 16px;
   fill: none;
   stroke: currentColor;
   stroke-width: 1.25;
