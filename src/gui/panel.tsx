@@ -2,7 +2,7 @@ import { For, Show, createEffect, createSignal, onCleanup } from "solid-js"
 import { usePlugin, type PanelProps } from "@opencode/plugin/gui"
 import { Changes } from "@opencode/plugin/gui/review"
 import type { definition } from "./definition"
-import { Diff, parsePatch, patchLineCount } from "./diff"
+import { Diff, patchLineCount, previousName } from "./diff"
 import { FileRow, type FileActions } from "./row"
 import { pickFiles, patchHash, type ChangedFile } from "./state"
 
@@ -103,7 +103,7 @@ export function ReviewedFilesPanel(props: Pick<PanelProps, "session" | "screen">
                 file={file}
                 viewed={isViewed(file)}
                 expanded={expanded() === file.file}
-                previous={parsePatch(file.patch)?.prevName}
+                previous={previousName(file.patch)}
                 editors={editors()}
                 actions={actions(file)}
                 onToggle={() => setExpanded(expanded() === file.file ? undefined : file.file)}

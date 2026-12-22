@@ -22,7 +22,8 @@
   "scripts": {
     "build": "vite build",
     "watch": "vite build --watch",
-    "typecheck": "tsc --noEmit"
+    "typecheck": "tsc --noEmit",
+    "prepublishOnly": "npm run build"
   },
   "peerDependencies": {
     "@opencode/plugin": "2.2.5"
@@ -45,6 +46,5 @@
   "homepage": "https://github.com/igorsinkovec/opencode-changes-panel#readme",
   "bugs": {
     "url": "https://github.com/igorsinkovec/opencode-changes-panel/issues"
-  },
-  "prepublishOnly": "npm run build"
+  }
 }

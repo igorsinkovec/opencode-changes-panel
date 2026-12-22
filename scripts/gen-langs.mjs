@@ -1,4 +1,4 @@
-import { writeFileSync } from "node:fs"
+import { existsSync, writeFileSync } from "node:fs"
 import { dirname, join } from "node:path"
 import { fileURLToPath } from "node:url"
 
@@ -87,8 +87,6 @@ const CURATED = [
 
 const here = dirname(fileURLToPath(import.meta.url))
 const langsDir = join(here, "..", "node_modules", "shiki", "dist", "langs")
-
-const { existsSync } = await import("node:fs")
 
 const present = CURATED.filter((id) => existsSync(join(langsDir, `${id}.mjs`)))
 const missing = CURATED.filter((id) => !present.includes(id))

@@ -1,5 +1,6 @@
 import type { SessionRef } from "@opencode/plugin/gui"
 import type { Changes } from "@opencode/plugin/gui/review"
+import { perPatch, trimPatchCaches } from "./patch-cache"
 
 export interface ChangedFile {
   readonly file: string
@@ -18,11 +19,15 @@ export interface ChangedFile {
 export function pickFiles(changes: Changes, session: SessionRef): readonly ChangedFile[] {
   const diffs = changes.diffs(session)
 
-  return (diffs.length > 0 ? diffs : (changes.details(session) ?? [])) as readonly ChangedFile[]
+  const files = (diffs.length > 0 ? diffs : (changes.details(session) ?? [])) as readonly ChangedFile[]
+
+  trimPatchCaches(files)
+
+  return files
 }
 
 /** A short, stable hash of a patch: the reviewed mark is tied to the exact diff that was reviewed. */
-export function patchHash(patch: string): string {
+export const patchHash = perPatch((patch) => {
   let hash = 0x811c9dc5
 
   for (let i = 0; i < patch.length; i += 1) {
@@ -31,7 +36,7 @@ export function patchHash(patch: string): string {
   }
 
   return (hash >>> 0).toString(36)
-}
+})
 
 export function splitPath(path: string): { dir: string; name: string } {
   const cut = path.lastIndexOf("/")
