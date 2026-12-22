@@ -13,6 +13,8 @@ It is modelled on the Changes panel of the Claude desktop app and follows its la
   The names of added and deleted files are coloured, and a renamed file shows old → new.
 - **Diffs**: files are open by default, and clicking a row folds or opens it.
   Each is drawn when it comes into view, with [@pierre/diffs](https://www.npmjs.com/package/@pierre/diffs), the library the app's own review panel uses.
+  The view is unified, and unchanged regions are folded into “N unmodified lines” separators.
+  They expand when the host's diff carries the whole file; a diff that arrives with only a few lines of context shows them as plain separators.
 - **Toolbar**: expand all, collapse all and mark all as viewed.
 - **Viewed marks** are kept per session, per file path, together with a hash of the patch you marked.
   A viewed file is folded.

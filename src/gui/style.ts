@@ -182,6 +182,8 @@ export const style = `
 .viewed-diff {
   border-bottom: 1px solid var(--color-border-weak-base, rgba(127, 127, 127, 0.2));
   background: var(--color-background-base, transparent);
+  /* The separators of folded lines sit on the diff's own background, without a bar or a button box. */
+  --diffs-bg-separator-override: transparent;
 }
 
 .viewed-note {
