@@ -5,7 +5,7 @@ export const style = `
   height: 100%;
   min-height: 0;
   overflow-y: auto;
-  font-size: 12px;
+  font-size: var(--font-size-small, 13px);
 }
 
 .viewed-toolbar {
@@ -38,63 +38,72 @@ export const style = `
   background: var(--color-surface-base-hover, rgba(127, 127, 127, 0.08));
 }
 
-.viewed-row[data-viewed="true"] .viewed-name,
-.viewed-row[data-viewed="true"] .viewed-dir {
+.viewed-row[data-viewed="true"] .viewed-icon,
+.viewed-row[data-viewed="true"] .viewed-path {
   opacity: 0.55;
 }
 
-.viewed-check {
+.viewed-chevron {
   flex: none;
-  width: 13px;
-  height: 13px;
-  margin: 0;
-  accent-color: var(--color-icon-success-base, #3fb950);
-  cursor: pointer;
+  display: flex;
+  /* The large icon is mostly blank space around the stroke. */
+  margin: -3px;
+  color: var(--color-text-weak, #888);
 }
 
-.viewed-status {
+.viewed-icon {
   flex: none;
-  width: 12px;
-  font-variant-numeric: tabular-nums;
-  font-weight: 600;
-  color: var(--color-text-weak, inherit);
-}
-
-.viewed-status[data-status="added"] {
-  color: var(--color-icon-diff-add-base, #3fb950);
-}
-
-.viewed-status[data-status="deleted"] {
-  color: var(--color-icon-diff-delete-base, #f85149);
+  color: var(--color-text-weak, #888);
 }
 
 .viewed-path {
   flex: 1;
   min-width: 0;
+  display: flex;
+  align-items: baseline;
+  gap: 6px;
   overflow: hidden;
-  text-overflow: ellipsis;
   white-space: nowrap;
-  background: none;
-  border: 0;
-  padding: 0;
-  font: inherit;
-  color: inherit;
-  text-align: left;
   cursor: pointer;
 }
 
+.viewed-name,
 .viewed-dir {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* The directory gives up its room long before the name does. */
+.viewed-name {
+  flex: none;
+  max-width: 100%;
+  font-weight: var(--font-weight-regular, 400);
+  color: var(--color-text-strong, inherit);
+}
+
+.viewed-dir {
+  flex: 0 1 auto;
   color: var(--color-text-weak, #888);
 }
 
-.viewed-name {
-  font-weight: 500;
+.viewed-old {
+  color: var(--color-text-weak, #888);
+}
+
+.viewed-row[data-status="added"] .viewed-name {
+  color: var(--color-icon-diff-add-base, #3fb950);
+}
+
+.viewed-row[data-status="deleted"] .viewed-name {
+  color: var(--color-icon-diff-delete-base, #f85149);
 }
 
 .viewed-counts {
   flex: none;
+  display: flex;
+  gap: 4px;
   font-variant-numeric: tabular-nums;
-  color: var(--color-text-weak, inherit);
   white-space: nowrap;
 }
 
@@ -106,12 +115,58 @@ export const style = `
   color: var(--color-icon-diff-delete-base, #f85149);
 }
 
+.viewed-check {
+  flex: none;
+  display: flex;
+  margin: 0;
+  padding: 2px;
+  border: 0;
+  background: none;
+  color: var(--color-text-weak, #888);
+  cursor: pointer;
+}
+
+.viewed-check svg {
+  width: 14px;
+  height: 14px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.25;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.viewed-check path {
+  display: none;
+}
+
+.viewed-check[aria-checked="true"] {
+  color: var(--color-text-base, inherit);
+}
+
+.viewed-check[aria-checked="true"] circle {
+  fill: currentColor;
+}
+
+.viewed-check[aria-checked="true"] path {
+  display: inline;
+  stroke: var(--color-background-base, #fff);
+  stroke-width: 1.75;
+}
+
 .viewed-actions {
   flex: none;
   display: flex;
   align-items: center;
   gap: 2px;
   opacity: 0.6;
+}
+
+/* Holds the column of a deleted file, so the checks of all rows stay in line. */
+.viewed-open {
+  display: flex;
+  justify-content: center;
+  min-width: 24px;
 }
 
 .viewed-row:hover .viewed-actions,

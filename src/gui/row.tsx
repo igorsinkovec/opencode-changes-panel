@@ -2,6 +2,7 @@ import { Show } from "solid-js"
 import { usePlugin } from "@opencode/plugin/gui"
 import type { UiMenuItem } from "@opencode/plugin/gui"
 import type { definition } from "./definition"
+import { FileIcon } from "./file-icon"
 import { splitPath } from "./state"
 
 export interface ChangedFile {
@@ -23,8 +24,6 @@ export interface FileActions {
   markViewed(viewed: boolean): void
 }
 
-const BADGE = { added: "A", deleted: "D", modified: "M" } as const
-
 export function FileRow(props: {
   file: ChangedFile
   viewed: boolean
@@ -37,6 +36,20 @@ export function FileRow(props: {
   const ctx = usePlugin<typeof definition>()
   const path = () => splitPath(props.file.file)
   const gone = () => props.file.status === "deleted"
+  const before = () => (props.previous ? splitPath(props.previous) : undefined)
+  const renamedFrom = () => {
+    const old = before()
+
+    return old && old.name !== path().name ? old.name : undefined
+  }
+  const folder = (dir: string) => dir.slice(0, -1) || "."
+  const directory = () => {
+    const old = before()
+
+    if (old && old.dir !== path().dir) return `${folder(old.dir)} → ${folder(path().dir)}`
+
+    return path().dir.slice(0, -1)
+  }
 
   const items = (): UiMenuItem[] => {
     const list: UiMenuItem[] = [
@@ -69,43 +82,51 @@ export function FileRow(props: {
     <div
       class="viewed-row"
       data-viewed={String(props.viewed)}
+      data-status={props.file.status}
       onClick={(event) => {
         if ((event.target as HTMLElement).closest(".viewed-actions, .viewed-check") === null) props.onToggle()
       }}
     >
-      <input
-        class="viewed-check"
-        type="checkbox"
-        checked={props.viewed}
-        aria-label={ctx.t(props.viewed ? "row.viewed" : "row.unviewed")}
-        onClick={(event) => event.stopPropagation()}
-        onChange={(event) => props.actions.markViewed(event.currentTarget.checked)}
-      />
-      <span class="viewed-status" data-status={props.file.status}>
-        {BADGE[props.file.status]}
+      <span class="viewed-chevron">
+        <ctx.ui.Icon name={props.expanded ? "chevron-down" : "chevron-right"} size="large" />
       </span>
-      <span class="viewed-path" title={props.file.file}>
-        <Show when={props.previous}>
-          {(previous) => (
-            <>
-              <span class="viewed-dir">{splitPath(previous()).dir}</span>
-              <span class="viewed-dir">{splitPath(previous()).name}</span>
-              <span class="viewed-dir"> → </span>
-            </>
-          )}
-        </Show>
-        <span class="viewed-dir">{path().dir}</span>
-        <span class="viewed-name">{path().name}</span>
+      <FileIcon name={path().name} />
+      <span class="viewed-path" title={props.previous ? `${props.previous} → ${props.file.file}` : props.file.file}>
+        <span class="viewed-name">
+          <Show when={renamedFrom()}>{(name) => <span class="viewed-old">{name()} → </span>}</Show>
+          {path().name}
+        </span>
+        <span class="viewed-dir">{directory()}</span>
       </span>
       <span class="viewed-counts">
-        <span class="viewed-add">+{props.file.additions}</span> <span class="viewed-del">−{props.file.deletions}</span>
-      </span>
-      <div class="viewed-actions" onClick={(event) => event.stopPropagation()}>
-        <Show when={!gone()}>
-          <ctx.ui.Tooltip value={ctx.t("row.open")}>
-            <ctx.ui.IconButton icon="open-file" label={ctx.t("row.open")} size="small" onClick={props.actions.open} />
-          </ctx.ui.Tooltip>
+        <Show when={props.file.additions > 0}>
+          <span class="viewed-add">+{props.file.additions}</span>
         </Show>
+        <Show when={props.file.deletions > 0}>
+          <span class="viewed-del">−{props.file.deletions}</span>
+        </Show>
+      </span>
+      <button
+        type="button"
+        class="viewed-check"
+        role="checkbox"
+        aria-checked={props.viewed}
+        aria-label={ctx.t(props.viewed ? "row.viewed" : "row.unviewed")}
+        onClick={() => props.actions.markViewed(!props.viewed)}
+      >
+        <svg viewBox="0 0 16 16" aria-hidden="true">
+          <circle cx="8" cy="8" r="6.5" />
+          <path d="m5 8.25l2 2l4-4.25" />
+        </svg>
+      </button>
+      <div class="viewed-actions" onClick={(event) => event.stopPropagation()}>
+        <span class="viewed-open">
+          <Show when={!gone()}>
+            <ctx.ui.Tooltip value={ctx.t("row.open")}>
+              <ctx.ui.IconButton icon="outline-arrow-up-right" label={ctx.t("row.open")} size="small" onClick={props.actions.open} />
+            </ctx.ui.Tooltip>
+          </Show>
+        </span>
         <ctx.ui.Menu label={ctx.t("row.menu")} trigger="icon" icon="outline-dots" items={items()} />
       </div>
     </div>

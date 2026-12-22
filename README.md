@@ -1,6 +1,6 @@
 # opencode-changes-panel
 
-A **Changes** panel for [OpenCode](https://opencode.ai) Desktop: the changed files of a workspace, one row each, with a **viewed** checkbox.
+A **Changes** panel for [OpenCode](https://opencode.ai) Desktop: the changed files of a workspace, one row each, with a **viewed** check.
 
 OpenCode's built-in panel shows diffs but forgets which files you have already read.
 This one remembers, per session, and shows the count in its tab: `Changes 3/39`.
@@ -9,7 +9,8 @@ It is modelled on the Changes panel of the Claude desktop app and follows its la
 
 ## Features
 
-- **Rows**: viewed checkbox, status badge (`A`, `M` or `D`), path, `+N −M` counts, an Open button and a `⋯` menu.
+- **Rows**: chevron, file type icon, file name and directory, then `+N −M` counts (zero is left out), a viewed check, an Open button and a `⋯` menu.
+  The names of added and deleted files are coloured, and a renamed file shows old → new.
 - **Diff on click**: one file at a time, drawn with [@pierre/diffs](https://www.npmjs.com/package/@pierre/diffs), the library the app's own review panel uses.
 - **Viewed marks** are kept per session, per file path, together with a hash of the patch you marked.
   A file that changes again goes back to not viewed.
