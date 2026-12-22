@@ -3,24 +3,86 @@ import {
   FileDiff,
   getFiletypeFromFileName,
   parsePatchFiles,
+  processFile,
   setLanguageOverride,
+  trimPatchContext,
   type FileDiffMetadata,
 } from "@pierre/diffs"
 import { createEffect, createMemo, onCleanup } from "solid-js"
 import { bundledLanguageIds } from "../langs"
 import { perPatch } from "./patch-cache"
 
+/** The unchanged lines left around each change; the rest of a whole-file patch is folded. */
+const CONTEXT_LINES = 3
+
+/** A language outside the bundled set is drawn as plain text. */
+function withKnownLanguage(file: FileDiffMetadata): FileDiffMetadata {
+  const language = file.lang ?? getFiletypeFromFileName(file.name)
+
+  return bundledLanguageIds.has(language) ? file : setLanguageOverride(file, "text")
+}
+
 /** The first file of a patch, parsed once per patch text so reopening a row costs nothing. */
 export const parsePatch = perPatch((patch): FileDiffMetadata | undefined => {
   const file = parsePatchFiles(patch)[0]?.files[0]
 
-  if (file) {
-    const language = file.lang ?? getFiletypeFromFileName(file.name)
+  return file && withKnownLanguage(file)
+})
 
-    if (!bundledLanguageIds.has(language)) setLanguageOverride(file, "text")
+/**
+ * Whether a patch is one hunk from the first line on, as the host sends it when it includes the whole file. Its two
+ * versions can then be read back from it.
+ */
+function isWholeFile(patch: string): boolean {
+  return patch.match(/^@@ /gm)?.length === 1 && /^@@ -1(,\d+)? \+1(,\d+)? @@/m.test(patch)
+}
+
+/** The patch with only the lines around its changes. */
+const trimmedPatch = perPatch((patch) => {
+  // The library's trimming keeps every line before this marker when the last line of the file is unchanged.
+  const unmarked = patch.replace(/(\n [^\n]*\n)\\ No newline at end of file\n*$/, "$1")
+
+  return trimPatchContext(unmarked, CONTEXT_LINES)
+})
+
+function fileVersions(patch: string): { before: string; after: string } {
+  let before = ""
+  let after = ""
+  let previous = ""
+
+  for (const line of patch.slice(patch.search(/^@@ /m)).split(/(?<=\n)/).slice(1)) {
+    const sign = line[0]
+
+    if (sign === " " || sign === "-") before += line.slice(1)
+    if (sign === " " || sign === "+") after += line.slice(1)
+
+    if (sign === "\\") {
+      if (previous === " " || previous === "-") before = before.replace(/\n$/, "")
+      if (previous === " " || previous === "+") after = after.replace(/\n$/, "")
+    }
+
+    previous = sign ?? ""
   }
 
-  return file
+  return { before, after }
+}
+
+/**
+ * The diff as drawn: unchanged regions folded. A whole-file patch is parsed with both versions, so its folded regions
+ * can be expanded; a patch that already lacks them keeps the library's plain separators.
+ */
+const foldedPatch = perPatch((patch): FileDiffMetadata | undefined => {
+  const parsed = parsePatch(patch)
+
+  if (!parsed || !isWholeFile(patch)) return parsed
+
+  const { before, after } = fileVersions(patch)
+  const file = processFile(trimmedPatch(patch), {
+    oldFile: { name: parsed.prevName ?? parsed.name, contents: before },
+    newFile: { name: parsed.name, contents: after },
+  })
+
+  return file ? withKnownLanguage(file) : parsed
 })
 
 /**
@@ -48,12 +110,11 @@ export function patchLineCount(patch: string): number {
 const LINE_HEIGHT = 20
 
 const patchRows = perPatch((patch) => patch.split("\n").length)
+const foldedRows = perPatch((patch) => trimmedPatch(patch).split("\n").length)
 
 /** About how tall a patch will be drawn, without parsing it; undefined when it is probably above the size limit. */
 export function estimatedHeight(patch: string, maxLines: number): number | undefined {
-  const rows = patchRows(patch)
-
-  return rows > maxLines ? undefined : rows * LINE_HEIGHT
+  return patchRows(patch) > maxLines ? undefined : foldedRows(patch) * LINE_HEIGHT
 }
 
 /** One file's diff, drawn with the library the app's own Changes panel uses. */
@@ -65,7 +126,7 @@ export function Diff(props: { patch: string; maxLines: number; themeType: "light
   const patch = createMemo(() => props.patch)
 
   createEffect(() => {
-    const file = parsePatch(patch())
+    const file = foldedPatch(patch())
     const themeType = props.themeType
 
     instance?.cleanUp()
@@ -79,6 +140,7 @@ export function Diff(props: { patch: string; maxLines: number; themeType: "light
     instance = new FileDiff({
       theme: DEFAULT_THEMES,
       themeType,
+      diffStyle: "unified",
       disableFileHeader: true,
       overflow: "scroll",
       onPostRender: () => {
