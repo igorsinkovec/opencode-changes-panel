@@ -106,8 +106,9 @@ function mayBeRename(patch: string): boolean {
 /** The name a renamed file had before. Only a rename's patch is parsed for it. */
 export const previousName = perPatch((patch) => (mayBeRename(patch) ? parsePatch(patch)?.prevName : undefined))
 
+/** The lines of a patch's hunks. The unchanged lines folded between them are not drawn, so they do not count. */
 export function patchLineCount(patch: string): number {
-  return parsePatch(patch)?.unifiedLineCount ?? 0
+  return parsePatch(patch)?.hunks.reduce((count, hunk) => count + hunk.unifiedLineCount, 0) ?? 0
 }
 
 /** The library's default line height. */

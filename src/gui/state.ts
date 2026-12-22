@@ -26,6 +26,11 @@ export function pickFiles(changes: Changes, session: SessionRef): readonly Chang
   return files
 }
 
+/** The key of a file's viewed mark. A single commit's marks are apart from those of all changes. */
+export function markKey(path: string, commit?: string): string {
+  return commit ? `${commit}\n${path}` : path
+}
+
 /** A short, stable hash of a patch: the reviewed mark is tied to the exact diff that was reviewed. */
 export const patchHash = perPatch((patch) => {
   let hash = 0x811c9dc5

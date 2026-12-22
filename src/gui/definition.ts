@@ -3,7 +3,9 @@ import { Plugin, Store } from "@opencode/plugin/gui"
 
 export const definition = Plugin.define({
   stores: {
-    /** Reviewed files of a session: the file's path, and the hash of the patch that was reviewed. */
+    /** How the panel is laid out, the same for every session. */
+    layout: Store.global(Schema.Struct({ sideWidth: Schema.Number }), { sideWidth: 300 }),
+    /** Reviewed files of a session: the file's path (see `markKey`), and the hash of the patch that was reviewed. */
     viewed: Store.session(Schema.Record(Schema.String, Schema.String), {}),
   },
   i18n: {
@@ -12,11 +14,19 @@ export const definition = Plugin.define({
       "panel.tab": "Changes",
       "panel.progress": "{{viewed}} of {{count}} viewed",
       "panel.empty": "No changed files in this workspace.",
-      "panel.loading": "Loading changed files…",
+      "panel.loading": "Loading…",
       "panel.large": "This diff is too large to draw here ({{count}} lines).",
       "panel.nolines": "There are no changed lines to show.",
       "panel.truncated": "The server sent only part of this diff.",
       "panel.show": "Show in Changes",
+      "panel.commitEmpty": "This commit changes no files.",
+      "panel.commitFailed": "Could not read this commit.",
+      "commits.title": "Commits",
+      "commits.show": "Show commits",
+      "commits.hide": "Hide commits",
+      "commits.all": "All changes",
+      "commits.empty": "No commits on this branch yet.",
+      "commits.failed": "Could not read the commits.",
       "row.viewed": "Viewed",
       "row.unviewed": "Not viewed",
       "row.open": "Open file",

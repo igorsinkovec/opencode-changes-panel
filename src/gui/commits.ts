@@ -1,0 +1,202 @@
+import type { ServerRef } from "@opencode/plugin/gui"
+import { trimPatchContext } from "@pierre/diffs"
+import type { ChangedFile } from "./state"
+
+/**
+ * The server's API has no commit log, so these read it with `git` through its shell. A shell runs without asking the
+ * user, so the commands are fixed: the only values put into one are a ref and a commit hash, both checked first.
+ */
+
+export interface Commit {
+  readonly hash: string
+  readonly short: string
+  readonly author: string
+  /** Seconds since the epoch. */
+  readonly time: number
+  readonly subject: string
+}
+
+export interface Workspace {
+  readonly server: ServerRef
+  readonly directory: string
+}
+
+/** The most commits listed for a branch, and on a branch without a base. */
+const BRANCH_LIMIT = 100
+const NO_BASE_LIMIT = 20
+
+const COMMAND_TIMEOUT = 30_000
+const PAGE_BYTES = 65_536
+const POLL_MS = 50
+
+/** A diff with more lines than this keeps only the lines around its changes, so the panel's size limit counts those. */
+const WHOLE_FILE_LINES = 1200
+
+const HASH = /^(?:[0-9a-f]{40}|[0-9a-f]{64})$/
+/** A full ref name without anything a shell would read as more than text. */
+const REF = /^refs\/(?:heads|remotes)\/[\p{L}\p{N}_.\/+-]+$/u
+
+/** Runs one command in the workspace and returns its whole output. */
+async function run({ server, directory }: Workspace, command: string): Promise<string> {
+  const client = server.client
+  const location = { directory }
+  const { data: created } = await client.shell.create({ location, cwd: directory, command, timeout: COMMAND_TIMEOUT })
+  const id = created.id
+
+  try {
+    let info = created
+
+    while (info.status === "running") {
+      await new Promise((resolve) => setTimeout(resolve, POLL_MS))
+      info = (await client.shell.get({ id, location })).data
+    }
+
+    if (info.status !== "exited" || info.exit !== 0) throw new Error(`${command}: ${info.status} ${info.exit ?? ""}`)
+
+    let output = ""
+    let cursor = 0
+
+    for (;;) {
+      const { data } = await client.shell.output({ id, location, cursor, limit: PAGE_BYTES })
+
+      if (data.truncated) throw new Error(`${command}: output truncated`)
+
+      output += data.output
+
+      if (data.cursor >= data.size) return output
+      if (data.cursor <= cursor) throw new Error(`${command}: output stalled`)
+
+      cursor = data.cursor
+    }
+  } finally {
+    await client.shell.remove({ id, location }).catch(() => {})
+  }
+}
+
+/**
+ * The branch's base, if the server can tell. It refuses with "Choose a review base" when several branches could be it,
+ * or none is checked out.
+ */
+async function findBase({ server, directory }: Workspace) {
+  try {
+    return (await server.client.vcs.base({ location: { directory } })).data
+  } catch (error) {
+    const refused = error as { _tag?: string; service?: string } | undefined
+
+    if (refused?._tag !== "ServiceUnavailableError" || refused.service !== "vcs") throw error
+
+    console.warn(error)
+
+    return undefined
+  }
+}
+
+/** The branch's commits since its base, newest first; the latest commits on a branch that has no base. */
+export async function listCommits(workspace: Workspace): Promise<readonly Commit[]> {
+  const [vcs, found] = await Promise.all([
+    workspace.server.client.vcs.get({ location: { directory: workspace.directory } }),
+    findBase(workspace),
+  ])
+  // The default branch's base can be its own upstream, which would list only what is not pushed.
+  const base = found?.name === vcs.data?.branch?.current ? undefined : found
+
+  if (base && !REF.test(base.ref)) throw new Error(`unexpected base ref: ${base.ref}`)
+
+  const range = base ? `-n ${BRANCH_LIMIT} ${base.ref}..HEAD` : `-n ${NO_BASE_LIMIT} HEAD`
+  const output = await run(
+    workspace,
+    `git --no-pager log -z --no-show-signature --no-color --encoding=UTF-8 --format=%H%x00%h%x00%an%x00%at%x00%s ${range} --`,
+  )
+
+  return parseLog(output)
+}
+
+export function parseLog(output: string): readonly Commit[] {
+  const fields = output.split("\0")
+  const commits: Commit[] = []
+
+  for (let i = 0; i + 4 < fields.length; i += 5) {
+    // Anything the shell printed before git's output sticks to the first field.
+    const hash = /[0-9a-f]{40,64}$/.exec(fields[i]!)?.[0]
+
+    if (!hash) continue
+
+    commits.push({
+      hash,
+      short: fields[i + 1]!,
+      author: fields[i + 2]!,
+      time: Number(fields[i + 3]),
+      subject: fields[i + 4]!,
+    })
+  }
+
+  return commits
+}
+
+/** The files one commit changed. A merge is compared with its first parent. */
+export async function commitFiles(workspace: Workspace, hash: string): Promise<readonly ChangedFile[]> {
+  if (!HASH.test(hash)) throw new Error("not a commit hash")
+
+  const output = await run(
+    workspace,
+    "git --no-pager -c core.quotepath=off show --no-color --no-ext-diff --no-textconv --no-show-signature" +
+      " --format= --patch --diff-merges=first-parent --find-renames --unified=1000000" +
+      ` --src-prefix=a/ --dst-prefix=b/ ${hash} --`,
+  )
+
+  return parseShow(output)
+}
+
+export function parseShow(output: string): readonly ChangedFile[] {
+  return output
+    .split(/^(?=diff --git )/m)
+    .filter((patch) => patch.startsWith("diff --git "))
+    .map(parseFile)
+}
+
+function parseFile(patch: string): ChangedFile {
+  const start = patch.search(/^@@ /m)
+  const header = start === -1 ? patch : patch.slice(0, start)
+  const lines = start === -1 ? [] : patch.slice(start).split("\n")
+  const status = /^new file mode /m.test(header) ? "added" : /^deleted file mode /m.test(header) ? "deleted" : "modified"
+
+  return {
+    file: filePath(header, status === "deleted"),
+    patch: lines.length > WHOLE_FILE_LINES ? trim(patch) : patch,
+    additions: lines.filter((line) => line.startsWith("+")).length,
+    deletions: lines.filter((line) => line.startsWith("-")).length,
+    status,
+  }
+}
+
+function trim(patch: string): string {
+  // The library's trimming keeps every line before this marker when the last line of the file is unchanged.
+  return trimPatchContext(patch.replace(/(\n [^\n]*\n)\\ No newline at end of file\n*$/, "$1"), 3)
+}
+
+/** The path a file has after the commit, or had before it when the commit deleted it. */
+function filePath(header: string, deleted: boolean): string {
+  const named =
+    /^rename to (.+)$/m.exec(header)?.[1] ??
+    (deleted ? /^--- (.+?)\t?$/m : /^\+\+\+ (.+?)\t?$/m).exec(header)?.[1]
+
+  if (named) return unquote(named).replace(/^[ab]\//, "")
+
+  // A binary or mode-only change names the file only in its first line, the same path twice.
+  const both = header.slice("diff --git ".length, header.indexOf("\n"))
+
+  return unquote(both.slice(Math.floor(both.length / 2) + 1)).replace(/^b\//, "")
+}
+
+/** Git puts a path with a quote, a backslash or a control character in quotes, with C escapes. */
+function unquote(path: string): string {
+  if (!path.startsWith('"')) return path
+
+  const escapes: Record<string, string> = { a: "\x07", b: "\b", f: "\f", n: "\n", r: "\r", t: "\t", v: "\v" }
+
+  return path
+    .slice(1, -1)
+    .replace(/\\([0-7]{3}|.)/g, (_, code: string) =>
+      code.length === 3 ? String.fromCharCode(parseInt(code, 8)) : (escapes[code] ?? code),
+    )
+}
