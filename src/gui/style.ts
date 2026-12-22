@@ -132,8 +132,8 @@ export const style = `
 }
 
 .viewed-check svg {
-  width: 14px;
-  height: 14px;
+  width: 16px;
+  height: 16px;
   fill: none;
   stroke: currentColor;
   stroke-width: 1.25;
