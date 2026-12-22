@@ -46,6 +46,8 @@ export const style = `
 .viewed-chevron {
   flex: none;
   display: flex;
+  /* The large icon is mostly blank space around the stroke. */
+  margin: -3px;
   color: var(--color-text-weak, #888);
 }
 

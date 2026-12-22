@@ -88,7 +88,7 @@ export function FileRow(props: {
       }}
     >
       <span class="viewed-chevron">
-        <ctx.ui.Icon name={props.expanded ? "chevron-down" : "chevron-right"} size="small" />
+        <ctx.ui.Icon name={props.expanded ? "chevron-down" : "chevron-right"} size="large" />
       </span>
       <FileIcon name={path().name} />
       <span class="viewed-path" title={props.previous ? `${props.previous} → ${props.file.file}` : props.file.file}>
@@ -123,7 +123,7 @@ export function FileRow(props: {
         <span class="viewed-open">
           <Show when={!gone()}>
             <ctx.ui.Tooltip value={ctx.t("row.open")}>
-              <ctx.ui.IconButton icon="open-file" label={ctx.t("row.open")} size="small" onClick={props.actions.open} />
+              <ctx.ui.IconButton icon="outline-arrow-up-right" label={ctx.t("row.open")} size="small" onClick={props.actions.open} />
             </ctx.ui.Tooltip>
           </Show>
         </span>
