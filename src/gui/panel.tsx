@@ -9,7 +9,7 @@ import { NearView } from "./near-view"
 import { holdPatches } from "./patch-cache"
 import { FileRow, type FileActions } from "./row"
 import { SideColumn } from "./side-column"
-import { markKey, pickFiles, patchHash, type ChangedFile } from "./state"
+import { UNCOMMITTED, markKey, pickFiles, patchHash, uncommittedFiles, type ChangedFile } from "./state"
 
 /** Above this many lines a diff is not drawn in the panel; the built-in Changes view shows it instead. */
 const MAX_RENDERED_LINES = 1200
@@ -55,8 +55,14 @@ export function ReviewedFilesPanel(props: Pick<PanelProps, "session" | "screen">
 
   const [git, setGit] = createSignal(false)
   const [commits, setCommits] = createSignal<Loaded<readonly Commit[]>>({})
-  /** The commit the panel shows; none means all changes. */
-  const [commit, setCommit] = createSignal<Commit>()
+  /** What the panel shows: a commit or the uncommitted changes; none means all changes. */
+  const [scope, setScope] = createSignal<Commit | typeof UNCOMMITTED>()
+  const commit = () => {
+    const picked = scope()
+
+    return picked === UNCOMMITTED ? undefined : picked
+  }
+  const uncommitted = () => scope() === UNCOMMITTED
   const [commitDiff, setCommitDiff] = createSignal<Loaded<readonly ChangedFile[]>>()
   const [panelWidth, setPanelWidth] = createSignal(NARROW_WIDTH)
   const narrow = () => panelWidth() < NARROW_WIDTH
@@ -69,15 +75,15 @@ export function ReviewedFilesPanel(props: Pick<PanelProps, "session" | "screen">
   let diffRequest = 0
   let listReadAt = 0
 
-  const showCommit = (picked: Commit | undefined) => {
+  const show = (picked: Commit | typeof UNCOMMITTED | undefined) => {
     const request = ++diffRequest
     const at = workspace()
 
-    setCommit(picked)
+    setScope(picked)
     setCommitDiff(undefined)
     setFolds(new Map())
 
-    if (!picked || !at) return
+    if (!picked || picked === UNCOMMITTED || !at) return
 
     commitFiles(at, picked.hash).then(
       (value) => request === diffRequest && setCommitDiff({ value }),
@@ -111,7 +117,7 @@ export function ReviewedFilesPanel(props: Pick<PanelProps, "session" | "screen">
     on([workspace, () => props.session.key], ([at]) => {
       let stale = false
 
-      showCommit(undefined)
+      show(undefined)
       listRequest += 1
       setCommits({})
       setGit(false)
@@ -179,8 +185,15 @@ export function ReviewedFilesPanel(props: Pick<PanelProps, "session" | "screen">
     if (Date.now() - listReadAt > POINT_RELOAD_MS) reload()
   }
 
+  const hasUncommitted = () => (active()?.details(props.session)?.length ?? 0) > 0
+
+  // Once everything is committed the entry is gone, so the panel goes back to all changes. Nothing loaded yet is not that.
   createEffect(() => {
-    holdPatches(commitDiff()?.value ?? [])
+    if (uncommitted() && active()?.details(props.session)?.length === 0) show(undefined)
+  })
+
+  createEffect(() => {
+    holdPatches(uncommitted() ? files() : (commitDiff()?.value ?? []))
     onCleanup(() => holdPatches([]))
   })
 
@@ -198,8 +211,8 @@ export function ReviewedFilesPanel(props: Pick<PanelProps, "session" | "screen">
     onCleanup(() => observer.disconnect())
   }
 
-  const pickCommit = (picked: Commit | undefined) => {
-    showCommit(picked)
+  const pick = (picked: Commit | typeof UNCOMMITTED | undefined) => {
+    show(picked)
     if (narrow()) setSideChoice(false)
   }
 
@@ -208,7 +221,9 @@ export function ReviewedFilesPanel(props: Pick<PanelProps, "session" | "screen">
 
     const live = active()
 
-    return live ? pickFiles(live, props.session) : []
+    if (!live) return []
+
+    return uncommitted() ? uncommittedFiles(live, props.session) : pickFiles(live, props.session)
   })
   const byPath = createMemo(() => new Map(files().map((file) => [file.file, file])))
   // Rows are kept by path, so an update to the change set does not redraw every open diff.
@@ -216,7 +231,7 @@ export function ReviewedFilesPanel(props: Pick<PanelProps, "session" | "screen">
     equals: (a, b) => a.length === b.length && a.every((path, i) => path === b[i]),
   })
 
-  const key = (file: ChangedFile) => markKey(file.file, commit()?.hash)
+  const key = (file: ChangedFile) => markKey(file.file, uncommitted() ? UNCOMMITTED : commit()?.hash)
   const isViewed = (file: ChangedFile) => viewedMap()[key(file)] === patchHash(file.patch)
   const viewedCount = () => files().filter(isViewed).length
 
@@ -332,6 +347,8 @@ export function ReviewedFilesPanel(props: Pick<PanelProps, "session" | "screen">
   const none = () => files().length === 0
 
   const emptyText = () => {
+    // The entry shows only with something in it, so an empty view is one still loading.
+    if (uncommitted()) return ctx.t("panel.loading")
     if (!commit()) return ctx.t(active()?.ready(props.session) ? "panel.empty" : "panel.loading")
     if (commitDiff()?.tooLarge) return ctx.t("panel.commitTooLarge")
     if (commitDiff()?.failed) return ctx.t("panel.commitFailed")
@@ -351,6 +368,9 @@ export function ReviewedFilesPanel(props: Pick<PanelProps, "session" | "screen">
                 {picked().short} {picked().subject}
               </span>
             )}
+          </Show>
+          <Show when={!sideOpen() && uncommitted()}>
+            <span class="viewed-scope">{ctx.t("commits.uncommitted")}</span>
           </Show>
           {tool("action.expandAll", "expand", none, () => setAllOpen(true))}
           {tool("action.collapseAll", "collapse", none, () => setAllOpen(false))}
@@ -407,10 +427,11 @@ export function ReviewedFilesPanel(props: Pick<PanelProps, "session" | "screen">
         >
           <CommitList
             commits={commits()}
-            selected={commit()?.hash}
+            selected={uncommitted() ? UNCOMMITTED : commit()?.hash}
+            uncommitted={hasUncommitted()}
             open={sectionOpen()}
             onToggle={() => setSectionOpen(!sectionOpen())}
-            onSelect={pickCommit}
+            onSelect={pick}
             onPoint={reloadOnPoint}
           />
         </SideColumn>

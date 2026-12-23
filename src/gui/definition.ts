@@ -26,6 +26,7 @@ export const definition = Plugin.define({
       "commits.show": "Show commits",
       "commits.hide": "Hide commits",
       "commits.all": "All changes",
+      "commits.uncommitted": "Uncommitted changes",
       "commits.empty": "No commits on this branch yet.",
       "commits.failed": "Could not read the commits.",
       "row.viewed": "Viewed",

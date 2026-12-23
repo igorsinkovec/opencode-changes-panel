@@ -2,6 +2,7 @@ import { For, Show } from "solid-js"
 import { usePlugin } from "@opencode/plugin/gui"
 import type { Commit } from "./commits"
 import type { definition } from "./definition"
+import { UNCOMMITTED } from "./state"
 
 /** Something read from the workspace: neither field is set while it loads. */
 export interface Loaded<T> {
@@ -28,14 +29,16 @@ function age(time: number, locale: string): string {
   return new Intl.RelativeTimeFormat(locale, { numeric: "always", style: "narrow" }).format(-Math.floor(seconds / size), unit)
 }
 
-/** The column's Commits section: all changes, then the commits. Messages and names come from the repository, shown as text. */
+/** The column's Commits section: all changes, what is not committed, then the commits. Messages and names come from the repository, shown as text. */
 export function CommitList(props: {
   commits: Loaded<readonly Commit[]>
-  /** The hash of the commit the panel shows; none means all changes. */
+  /** The hash of the commit the panel shows, or `UNCOMMITTED`; none means all changes. */
   selected?: string
+  /** There is something not committed, so it has an entry. */
+  uncommitted: boolean
   open: boolean
   onToggle(): void
-  onSelect(commit: Commit | undefined): void
+  onSelect(picked: Commit | typeof UNCOMMITTED | undefined): void
   /** The pointer came over the list. */
   onPoint(): void
 }) {
@@ -60,6 +63,16 @@ export function CommitList(props: {
           <button type="button" class="viewed-commit" aria-current={!props.selected} onClick={() => props.onSelect(undefined)}>
             <span>{ctx.t("commits.all")}</span>
           </button>
+          <Show when={props.uncommitted}>
+            <button
+              type="button"
+              class="viewed-commit"
+              aria-current={props.selected === UNCOMMITTED}
+              onClick={() => props.onSelect(UNCOMMITTED)}
+            >
+              <span>{ctx.t("commits.uncommitted")}</span>
+            </button>
+          </Show>
           <For each={props.commits.value}>
             {(commit) => (
               <button
