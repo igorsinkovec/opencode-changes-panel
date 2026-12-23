@@ -8,7 +8,7 @@ import {
   trimPatchContext,
   type FileDiffMetadata,
 } from "@pierre/diffs"
-import { createEffect, createMemo, onCleanup } from "solid-js"
+import { createEffect, createMemo, onCleanup, untrack } from "solid-js"
 import { bundledLanguageIds } from "../langs"
 import { perPatch } from "./patch-cache"
 
@@ -131,7 +131,6 @@ export function Diff(props: { patch: string; maxLines: number; themeType: "light
 
   createEffect(() => {
     const file = foldedPatch(patch())
-    const themeType = props.themeType
 
     instance?.cleanUp()
     instance = undefined
@@ -143,7 +142,7 @@ export function Diff(props: { patch: string; maxLines: number; themeType: "light
     host.style.minHeight = `${estimatedHeight(patch(), props.maxLines) ?? 0}px`
     instance = new FileDiff({
       theme: DEFAULT_THEMES,
-      themeType,
+      themeType: untrack(() => props.themeType),
       diffStyle: "unified",
       disableFileHeader: true,
       overflow: "scroll",
@@ -152,6 +151,13 @@ export function Diff(props: { patch: string; maxLines: number; themeType: "light
       },
     })
     instance.render({ fileDiff: file, containerWrapper: host })
+  })
+
+  // A theme change restyles the drawn diff; drawing it again would fold what was expanded.
+  createEffect(() => {
+    const themeType = props.themeType
+
+    instance?.setThemeType(themeType)
   })
 
   onCleanup(() => instance?.cleanUp())

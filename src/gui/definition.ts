@@ -14,6 +14,7 @@ export const definition = Plugin.define({
       "panel.empty": "No changed files in this workspace.",
       "panel.loading": "Loading changed files…",
       "panel.large": "This diff is too large to draw here ({{count}} lines).",
+      "panel.nolines": "There are no changed lines to show.",
       "panel.truncated": "The server sent only part of this diff.",
       "panel.show": "Show in Changes",
       "row.viewed": "Viewed",
