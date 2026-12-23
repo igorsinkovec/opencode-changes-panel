@@ -58,22 +58,23 @@ async function run({ server, directory }: Workspace, command: string): Promise<s
 
     if (info.status !== "exited" || info.exit !== 0) throw new Error(`${command}: ${info.status} ${info.exit ?? ""}`)
 
-    let output = ""
-    let cursor = 0
-
-    for (;;) {
-      const { data } = await client.shell.output({ id, location, cursor, limit: PAGE_BYTES })
+    const read = async (limit: number) => {
+      const { data } = await client.shell.output({ id, location, cursor: 0, limit })
 
       if (data.truncated) throw new Error(`${command}: output truncated`)
       if (data.size > MAX_OUTPUT_BYTES) throw new OutputTooLarge(`${command}: ${data.size} bytes`)
 
-      output += data.output
-
-      if (data.cursor >= data.size) return output
-      if (data.cursor <= cursor) throw new Error(`${command}: output stalled`)
-
-      cursor = data.cursor
+      return data
     }
+
+    // Longer output is read again in one piece, not page by page: a 2.2.5 server cuts pages at any byte, and so breaks
+    // a character in two.
+    let data = await read(PAGE_BYTES)
+
+    if (data.cursor < data.size) data = await read(data.size)
+    if (data.cursor < data.size) throw new Error(`${command}: output incomplete`)
+
+    return data.output
   } finally {
     await client.shell.remove({ id, location }).catch(() => {})
   }
@@ -97,7 +98,69 @@ async function findBase({ server, directory }: Workspace) {
   }
 }
 
-/** The branch's commits since its base, newest first; the latest commits on a branch that has no base. */
+/** A branch's or HEAD's reflog, newest first. */
+async function readReflog(workspace: Workspace, ref: string) {
+  const output = await run(
+    workspace,
+    `git --no-pager log -g -z --no-show-signature --no-color --date=unix --format=%H%x00%gd%x00%gs ${ref} --`,
+  )
+  const fields = output.split("\0")
+  const entries: { hash: string; time: string; subject: string }[] = []
+
+  for (let i = 0; i + 2 < fields.length; i += 3) {
+    const hash = /[0-9a-f]{40,64}$/.exec(fields[i]!)?.[0]
+    const time = /@\{(\d+)\}$/.exec(fields[i + 1]!)?.[1]
+
+    if (hash && time) entries.push({ hash, time, subject: fields[i + 2]! })
+  }
+
+  return entries
+}
+
+/**
+ * Where a branch was created from, as the reflogs tell it, for a branch the server knows no base of: the branch that was
+ * checked out then, or else the commit the branch started at.
+ */
+async function findStart(workspace: Workspace, branch: string): Promise<string | undefined> {
+  const ref = `refs/heads/${branch}`
+
+  if (!REF.test(ref)) return undefined
+
+  const created = (await readReflog(workspace, ref)).at(-1)
+
+  if (!created?.subject.startsWith("branch: Created from ")) return undefined
+
+  // Only the switch made along with the branch names where it came from; a later switch to it can be from anywhere.
+  if (created.subject === "branch: Created from HEAD") {
+    const prefix = "checkout: moving from "
+    const suffix = ` to ${branch}`
+    const move = (await readReflog(workspace, "HEAD")).find(
+      (entry) =>
+        entry.hash === created.hash &&
+        entry.time === created.time &&
+        entry.subject.startsWith(prefix) &&
+        entry.subject.endsWith(suffix),
+    )
+    const from = move && `refs/heads/${move.subject.slice(prefix.length, -suffix.length)}`
+
+    if (from && REF.test(from)) {
+      const found = await run(workspace, `git --no-pager for-each-ref ${from}`)
+
+      // The pattern also matches the refs below it, and a detached HEAD leaves a hash that names no branch.
+      if (found.split("\n").some((line) => line.endsWith(`\t${from}`))) return from
+    }
+  }
+
+  // The start commit stands for the branch only while it is still part of it.
+  const outside = await run(workspace, `git --no-pager rev-list -n 1 ${created.hash} --not HEAD --`)
+
+  return outside.includes(created.hash) ? undefined : created.hash
+}
+
+/**
+ * The branch's commits since its base, or since where it was created from, newest first; the latest commits on a branch
+ * that has neither.
+ */
 export async function listCommits(workspace: Workspace): Promise<readonly Commit[]> {
   const [vcs, found] = await Promise.all([
     workspace.server.client.vcs.get({ location: { directory: workspace.directory } }),
@@ -112,8 +175,20 @@ export async function listCommits(workspace: Workspace): Promise<readonly Commit
     base = undefined
   }
 
+  let start = base?.ref
+  const { current, default: main } = vcs.data?.branch ?? {}
+
+  // The default branch is not one created from another, whatever its reflog says about the switches to it.
+  if (!found && current && current !== main) {
+    start = await findStart(workspace, current).catch((error) => {
+      console.warn(error)
+
+      return undefined
+    })
+  }
+
   // --ignore-missing lists nothing, without failing, in a repository that has no commit yet.
-  const range = base ? `-n ${BRANCH_LIMIT} ${base.ref}..HEAD` : `-n ${NO_BASE_LIMIT} --ignore-missing HEAD`
+  const range = start ? `-n ${BRANCH_LIMIT} ${start}..HEAD` : `-n ${NO_BASE_LIMIT} --ignore-missing HEAD`
   const output = await run(
     workspace,
     `git --no-pager log -z --no-show-signature --no-color --encoding=UTF-8 --format=%H%x00%h%x00%an%x00%at%x00%s ${range} --`,
@@ -150,7 +225,8 @@ export async function commitFiles(workspace: Workspace, hash: string): Promise<r
 
   const output = await run(
     workspace,
-    "git --no-pager -c core.quotepath=off show --no-color --no-ext-diff --no-textconv --no-show-signature" +
+    "git --no-pager -c core.quotepath=off -c diff.relative=false -c diff.suppressBlankEmpty=false" +
+      " -c log.showRoot=true show --no-color --no-ext-diff --no-textconv --no-show-signature" +
       " --format= --patch --diff-merges=first-parent --find-renames --unified=1000000" +
       // Settings of the user's git must not change what is parsed, and a viewed mark must not change as the
       // repository grows and git's short hashes get longer.

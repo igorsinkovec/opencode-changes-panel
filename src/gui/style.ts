@@ -1,5 +1,6 @@
 export const style = `
 .viewed-layout {
+  --viewed-toolbar-height: 34px;
   position: relative;
   display: flex;
   height: 100%;
@@ -32,7 +33,8 @@ export const style = `
 
 .viewed-layout[data-narrow="true"] .viewed-side {
   position: absolute;
-  inset: 0 0 0 auto;
+  /* Starts under the toolbar, whose button hides the column again. */
+  inset: var(--viewed-toolbar-height) 0 0 auto;
   z-index: 2;
 }
 
@@ -57,6 +59,8 @@ export const style = `
   display: flex;
   align-items: center;
   gap: 2px;
+  box-sizing: border-box;
+  height: var(--viewed-toolbar-height);
   padding: 4px 8px 4px 10px;
   background: var(--color-background-base, transparent);
   border-bottom: 1px solid var(--color-border-weak-base, rgba(127, 127, 127, 0.2));

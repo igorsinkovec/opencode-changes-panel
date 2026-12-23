@@ -19,7 +19,8 @@ It is modelled on the Changes panel of the Claude desktop app and follows its la
   The diffs stay beside it, and its **Commits** header folds the list.
   Drag the column's left edge to change its width, which is remembered.
   In a narrow panel the column starts hidden; the toolbar button shows it over the diffs, and picking a commit hides it again.
-  A branch without a base, such as the default branch or one whose base the server cannot tell, lists its last 20 commits; a branch lists at most 100.
+  Where the server cannot tell the base, the list starts at the branch that was checked out when this one was created, as git's reflog records it, or else at the commit this one started at.
+  The default branch, and a branch with none of these, lists its last 20 commits; a branch lists at most 100.
   So does a branch whose base has a name with characters a shell could act on, such as `#` or `(`.
   The list is read again when the changed files move, when an agent's turn or a branch switch ends, when the window comes back to the front and when the pointer comes over the list.
   Picking a commit shows only its files; a merge commit is compared with its first parent.
