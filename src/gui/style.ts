@@ -97,11 +97,11 @@ export const style = `
 }
 
 .viewed-row[data-status="added"] .viewed-name {
-  color: var(--color-icon-diff-add-base, #3fb950);
+  color: var(--text-diff-add-base, #3fb950);
 }
 
 .viewed-row[data-status="deleted"] .viewed-name {
-  color: var(--color-icon-diff-delete-base, #f85149);
+  color: var(--text-diff-delete-base, #f85149);
 }
 
 .viewed-counts {
@@ -113,11 +113,11 @@ export const style = `
 }
 
 .viewed-add {
-  color: var(--color-icon-diff-add-base, #3fb950);
+  color: var(--text-diff-add-base, #3fb950);
 }
 
 .viewed-del {
-  color: var(--color-icon-diff-delete-base, #f85149);
+  color: var(--text-diff-delete-base, #f85149);
 }
 
 .viewed-check {

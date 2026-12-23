@@ -126,8 +126,14 @@ export function ReviewedFilesPanel(props: Pick<PanelProps, "session" | "screen">
   const body = (file: () => ChangedFile) => (
     <Show when={!file().more} fallback={note(file())}>
       <NearView height={estimatedHeight(file().patch, MAX_RENDERED_LINES) ?? NOTE_HEIGHT}>
-        <Show when={patchLineCount(file().patch) <= MAX_RENDERED_LINES} fallback={note(file())}>
-          <Diff patch={file().patch} maxLines={MAX_RENDERED_LINES} themeType={themeType()} />
+        {/* A pure rename or a binary file has no lines to draw. */}
+        <Show
+          when={patchLineCount(file().patch) > 0}
+          fallback={<div class="viewed-note">{ctx.t("panel.nolines")}</div>}
+        >
+          <Show when={patchLineCount(file().patch) <= MAX_RENDERED_LINES} fallback={note(file())}>
+            <Diff patch={file().patch} maxLines={MAX_RENDERED_LINES} themeType={themeType()} />
+          </Show>
         </Show>
       </NearView>
     </Show>
