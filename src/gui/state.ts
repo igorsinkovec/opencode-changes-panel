@@ -5,6 +5,8 @@ import { perPatch, trimPatchCaches } from "./patch-cache"
 export interface ChangedFile {
   readonly file: string
   readonly patch: string
+  /** Git's own text, where `patch` is put together for drawing. */
+  readonly source?: string
   readonly additions: number
   readonly deletions: number
   readonly status: "added" | "deleted" | "modified"
@@ -24,6 +26,26 @@ export function pickFiles(changes: Changes, session: SessionRef): readonly Chang
   trimPatchCaches(files)
 
   return files
+}
+
+/** The list's entry for what is not committed. It cannot be taken for a commit's hash. */
+export const UNCOMMITTED = "uncommitted"
+
+/** The workspace's uncommitted changes, whatever the review mode shows. */
+export function uncommittedFiles(changes: Changes, session: SessionRef): readonly ChangedFile[] {
+  const files = (changes.details(session) ?? []) as readonly ChangedFile[]
+
+  trimPatchCaches(files)
+
+  return files
+}
+
+/**
+ * The key of a file's viewed mark. The marks of a single commit, and of the uncommitted changes, are apart from those of
+ * all changes.
+ */
+export function markKey(path: string, scope?: string): string {
+  return scope ? `${scope}\n${path}` : path
 }
 
 /** A short, stable hash of a patch: the reviewed mark is tied to the exact diff that was reviewed. */

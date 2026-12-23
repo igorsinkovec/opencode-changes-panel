@@ -1,11 +1,55 @@
 export const style = `
+.viewed-layout {
+  --viewed-toolbar-height: 34px;
+  position: relative;
+  display: flex;
+  height: 100%;
+  min-height: 0;
+  overflow: hidden;
+  font-size: var(--font-size-small, 13px);
+}
+
 .viewed {
+  flex: 1;
+  min-width: 0;
   display: flex;
   flex-direction: column;
   height: 100%;
   min-height: 0;
   overflow-y: auto;
-  font-size: var(--font-size-small, 13px);
+}
+
+/* Holds only the commits, at its foot, until there is a file list above them. */
+.viewed-side {
+  position: relative;
+  flex: none;
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end;
+  min-height: 0;
+  border-left: 1px solid var(--color-border-weak-base, rgba(127, 127, 127, 0.2));
+  background: var(--color-background-base, transparent);
+}
+
+.viewed-layout[data-narrow="true"] .viewed-side {
+  position: absolute;
+  /* Starts under the toolbar, whose button hides the column again. */
+  inset: var(--viewed-toolbar-height) 0 0 auto;
+  z-index: 2;
+}
+
+.viewed-resize {
+  position: absolute;
+  inset: 0 auto 0 0;
+  z-index: 1;
+  width: 6px;
+  cursor: col-resize;
+  touch-action: none;
+}
+
+.viewed-resize:hover,
+.viewed-resize[data-dragging="true"] {
+  background: var(--color-border-weak-base, rgba(127, 127, 127, 0.3));
 }
 
 .viewed-toolbar {
@@ -15,6 +59,8 @@ export const style = `
   display: flex;
   align-items: center;
   gap: 2px;
+  box-sizing: border-box;
+  height: var(--viewed-toolbar-height);
   padding: 4px 8px 4px 10px;
   background: var(--color-background-base, transparent);
   border-bottom: 1px solid var(--color-border-weak-base, rgba(127, 127, 127, 0.2));
@@ -22,8 +68,90 @@ export const style = `
 }
 
 .viewed-progress {
-  flex: 1;
+  flex: 1 0 auto;
+  padding-right: 8px;
+  white-space: nowrap;
+}
+
+.viewed-section,
+.viewed-commit {
+  border: 0;
+  background: none;
+  font: inherit;
+  /* The column's titles are half a pixel above the app's small size. Under a title, the hash is that size and the rest half a pixel below. */
+  font-size: calc(var(--font-size-small, 13px) + 0.5px);
+  line-height: 20px;
+  cursor: pointer;
+}
+
+.viewed-section {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  padding: 9px 15px 11px 14px;
+  border-top: 1px solid var(--color-border-weak-base, rgba(127, 127, 127, 0.2));
+  color: var(--color-text-strong, inherit);
+}
+
+.viewed-section-count {
+  margin-left: auto;
+  font-size: var(--font-size-small, 13px);
+  color: var(--color-text-base, #888);
+}
+
+.viewed-commits {
+  min-height: 0;
+  overflow-y: auto;
+  padding: 0 6px 6px;
+}
+
+.viewed-commit span,
+.viewed-scope {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.viewed-commit {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  width: 100%;
+  padding: 6px;
+  border-radius: 8px;
+  text-align: left;
+  color: var(--color-text-strong, inherit);
+}
+
+.viewed-commit + .viewed-commit {
+  margin-top: 2px;
+}
+
+/* A step fainter than the picked commit, so the two stay apart. */
+.viewed-commit:hover {
+  background: var(--v2-overlay-simple-overlay-hover, rgba(127, 127, 127, 0.08));
+}
+
+.viewed-commit[aria-current="true"] {
+  background: var(--v2-overlay-simple-overlay-pressed, rgba(127, 127, 127, 0.16));
+}
+
+.viewed-commit-meta {
+  color: var(--color-text-base, #888);
+  font-size: calc(var(--font-size-small, 13px) - 0.5px);
+  line-height: 18px;
+}
+
+.viewed-hash {
+  font-family: var(--font-family-mono, ui-monospace, monospace);
+  font-size: var(--font-size-small, 13px);
+}
+
+.viewed-scope {
+  flex: 0 1 auto;
   min-width: 0;
+  margin-right: 6px;
 }
 
 /* The rows and diffs scroll with the panel; a flex column would otherwise shrink them. */

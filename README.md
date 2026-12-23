@@ -15,10 +15,22 @@ It is modelled on the Changes panel of the Claude desktop app and follows its la
   Each is drawn when it comes into view, with [@pierre/diffs](https://www.npmjs.com/package/@pierre/diffs), the library the app's own review panel uses.
   The view is unified, and unchanged regions are folded into “N unmodified lines” separators.
   They expand when the host's diff carries the whole file; a diff that arrives with only a few lines of context shows them as plain separators.
+- **Commits**: in a git workspace, a column on the right lists **All changes**, **Uncommitted changes** and the branch's commits since its base, each commit with its message, short hash, author and age.
+  The diffs stay beside it, and its **Commits** header folds the list.
+  Drag the column's left edge to change its width, which is remembered.
+  In a narrow panel the column starts hidden; the toolbar button shows it over the diffs, and picking a commit hides it again.
+  Where the server cannot tell the base, the list starts at the branch that was checked out when this one was created, as git's reflog records it, or else at the commit this one started at.
+  The default branch, and a branch with none of these, lists its last 20 commits; a branch lists at most 100.
+  So does a branch whose base has a name with characters a shell could act on, such as `#` or `(`.
+  The list is read again when the changed files move, when an agent's turn or a branch switch ends, when the window comes back to the front and when the pointer comes over the list.
+  Picking a commit shows only its files; a merge commit is compared with its first parent.
+  A commit whose diff is over 10 MB is not shown.
+  **Uncommitted changes** shows the workspace's changes that are not committed, whatever the review mode, and is listed only when there are some.
 - **Toolbar**: expand all, collapse all and mark all as viewed.
 - **Viewed marks** are kept per session, per file path, together with a hash of the patch you marked.
   A viewed file is folded.
   A file that changes again goes back to not viewed.
+  A commit's view and Uncommitted changes each keep their own marks, so a mark there does not change the one under All changes; the tab counts All changes.
 - **`⋯` menu**: Copy diff, Attach as context (puts the file on your next prompt), Mark as viewed or not viewed, Open file (the app's file view), Open in VS Code, Cursor or Zed (only installed ones are listed), Show in Finder.
 
 ## Requirements
@@ -55,6 +67,8 @@ When that mode has nothing to show, it falls back to the workspace's uncommitted
 
 ## Limits
 
+- **Commits** are read by running fixed `git log` and `git show` commands in the workspace through the OpenCode server, which asks no permission for them.
+  In a commit's view, the `⋯` menu and the Open button act on the workspace's current file, and **Show in Changes** is not offered.
 - **Languages**: a curated set, listed in `scripts/gen-langs.mjs`.
   A file outside it renders as plain text rather than failing.
 - **Large diffs**: a diff above the size limit is not drawn; the panel offers **Show in Changes** instead.
