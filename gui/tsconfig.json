@@ -1,0 +1,7 @@
+{
+  "extends": "@opencode/plugin/gui-experimental/tsconfig.json",
+  "compilerOptions": {
+    // The app strips types and nothing else.
+    "erasableSyntaxOnly": true
+  }
+}

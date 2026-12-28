@@ -1,0 +1,17 @@
+id = "changes-panel"
+name = "Changes panel"
+version = "0.1.0"
+contract = "1.23"
+description = "A session's changed files with a per-file viewed mark, and the branch's commits"
+entry = "init.ts"
+# process: the commit list runs git. workspace-write: Open in another app.
+capabilities = ["process", "workspace-write"]
+
+# How the panel is laid out, the same for every session.
+[[stores]]
+name = "layout"
+
+# Reviewed files of a session: the file's mark key, and the hash of the patch that was reviewed.
+[[stores]]
+name = "viewed"
+scope = "session"
