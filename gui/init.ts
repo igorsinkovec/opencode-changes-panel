@@ -1,6 +1,7 @@
 import plugin from "@opencode/plugin"
 import type { Git } from "./commits"
 import { RequestError, createData } from "./data"
+import { createDocuments } from "./diffs"
 import { DEFAULT_SIDE_WIDTH, progress, render, type Env, type Marks } from "./panel"
 
 const PANEL = "files"
@@ -65,6 +66,8 @@ export default plugin.defineWindow((ctx) => {
     composer: ctx.GetService("Composer"),
     workspace: ctx.GetService("Workspace"),
     side: {},
+    documents: createDocuments(Diff, () => changed.Fire()),
+    lists: {},
   }
 
   let pending: TaskHandle | undefined

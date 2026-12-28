@@ -1,4 +1,4 @@
-import { CONTEXT_LINES, unquote, type ChangedFile } from "./model"
+import { CONTEXT_LINES, pacer, unquote, type ChangedFile } from "./model"
 
 /**
  * The server's API has no commit log, so these read it with `git`. Git is run with a list of arguments, not through a
@@ -137,7 +137,11 @@ export function parseLog(output: string): readonly Commit[] {
 }
 
 /** The files one commit changed. A merge is compared with its first parent. */
-export async function commitFiles(git: Git, hash: string): Promise<readonly ChangedFile[]> {
+export async function commitFiles(
+  git: Git,
+  hash: string,
+  pause: () => Promise<unknown>,
+): Promise<readonly ChangedFile[]> {
   if (!HASH.test(hash)) throw new Error("not a commit hash")
 
   // Settings of the user's git must not change what is parsed, and a viewed mark must not change as the repository
@@ -152,11 +156,12 @@ export async function commitFiles(git: Git, hash: string): Promise<readonly Chan
     "--src-prefix=a/", "--dst-prefix=b/", hash, "--",
   ])
 
-  return parseShow(output)
+  return parseShow(output, pause)
 }
 
-export function parseShow(output: string): readonly ChangedFile[] {
+export async function parseShow(output: string, pause: () => Promise<unknown>): Promise<readonly ChangedFile[]> {
   const files = new Map<string, ChangedFile>()
+  const pace = pacer(pause)
 
   // Only a line feed ends a line of git's output. A multiline regex would also split on a carriage return or U+2028
   // inside a file's content, and so invent files out of it.
@@ -168,6 +173,7 @@ export function parseShow(output: string): readonly ChangedFile[] {
 
     // Git shows a change of a file's type, as to a symlink, as its deletion and then its addition.
     files.set(file.file, first ? changedType(first, file) : file)
+    await pace()
   }
 
   return [...files.values()]
@@ -183,15 +189,16 @@ function hunkStart(patch: string): number {
 function parseFile(patch: string): ChangedFile {
   const start = hunkStart(patch)
   const header = (start === -1 ? patch : patch.slice(0, start)).split("\n")
-  const lines = start === -1 ? [] : patch.slice(start).split("\n")
+  // Counted by line feeds, without a list of the lines: a patch can be very long.
+  const body = start === -1 ? "" : patch.slice(start)
   const added = header.some((line) => line.startsWith("new file mode "))
   const deleted = header.some((line) => line.startsWith("deleted file mode "))
 
   return {
     file: filePath(header, deleted),
     patch,
-    additions: lines.filter((line) => line.startsWith("+")).length,
-    deletions: lines.filter((line) => line.startsWith("-")).length,
+    additions: body.match(/\n\+/g)?.length ?? 0,
+    deletions: body.match(/\n-/g)?.length ?? 0,
     status: added ? "added" : deleted ? "deleted" : "modified",
   }
 }

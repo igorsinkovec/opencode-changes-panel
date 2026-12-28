@@ -3,7 +3,8 @@
  * redraws.
  */
 import { commitFiles, listCommits, type Branches, type Commit, type Git } from "./commits"
-import { CONTEXT_LINES, UNCOMMITTED, type ChangedFile, type Loaded } from "./model"
+import { summarize } from "./diffs"
+import { CONTEXT_LINES, UNCOMMITTED, hashPatch, pacer, type ChangedFile, type Loaded } from "./model"
 
 export interface SessionChanges {
   directory: string
@@ -113,6 +114,19 @@ export function createData(sources: Sources) {
     return { files: files.length > 0 ? files : uncommitted, uncommitted }
   }
 
+  const pause = () => sources.wait(0)
+
+  /** Works out what a redraw needs of every file, in slices, before the panel gets the files. */
+  async function prepare(files: readonly ChangedFile[]) {
+    const pace = pacer(pause)
+
+    for (const file of files) {
+      summarize(file)
+      await hashPatch(file, pace)
+      await pace()
+    }
+  }
+
   /** Reads the session's changes again. What was read before stays until the answer is here. */
   async function load(sessionId: string) {
     const state = entry(sessionId)
@@ -135,6 +149,9 @@ export function createData(sources: Sources) {
               )
           : false,
       ])
+
+      await prepare(read.files)
+      await prepare(read.uncommitted)
 
       if (!current()) return
 
@@ -234,7 +251,9 @@ export function createData(sources: Sources) {
         if (output.length > MAX_OUTPUT) throw new OutputTooLarge(`${output.length} characters`)
 
         return output
-      }, picked.hash)
+      }, picked.hash, pause)
+
+      await prepare(value)
 
       if (!current()) return
 
