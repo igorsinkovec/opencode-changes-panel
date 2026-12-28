@@ -10,24 +10,25 @@ It holds only the rules an agent cannot work out from the code; people start at 
   Build nothing for later issues.
 - No fake data, placeholder rows or controls that do nothing: what is not built is left out.
 - Do not document folders, tools or behaviour that do not exist.
-- Use only what the installed `@opencode/plugin` SDK exports; check its types before using a component or a field.
-  Bump the SDK only when the app it targets moves.
-- Every user-visible string goes through `ctx.t`, with its English entry in the plugin definition.
-- Render diffs only with `@pierre/diffs`, so the panel matches the app; keep its parse cache and the size guard.
-- Keep the bundle small: a new dependency is a size decision, so build before and after and say what it cost.
-  Remove an alias in `vite.config.ts` only with a measured reason.
-- A new language goes through `scripts/gen-langs.mjs`, never into the generated `src/langs.ts` by hand.
-  A language outside the set must still render, as plain text.
-- Styles live in `style.ts`, in `viewed-*` classes, with the app's CSS variables instead of hard-coded colours.
-- Do not touch the app's panel state: read the `Changes` contract and never claim to replace the built-in review panel, because a plugin cannot.
+- The GUI is a Psychoscript plugin in `gui/`: check the types in the installed `@opencode/plugin` SDK (`gui-experimental/opencode.d.ts`) before using a service, a node or a property.
+  Bump the SDK and the `contract` in `plugin.toml` only when the app they target moves.
+- The app strips the types and loads the source, so use only TypeScript that can be erased (no enums or parameter properties) and no npm package at run time.
+- Every user-visible string goes through `I18n.T`, with its English entry in `gui/locales/en.json`.
+  A placeholder named `count` picks a plural form, so use it only with `.one` and `.other` entries.
+- Draw with `ui.*` nodes and semantic colour tokens, never hard-coded colours.
+- Do not touch the app's panel state, and never claim to replace the built-in review panel, because a plugin cannot.
+- Run `git` through `Process` with a list of arguments, never through a shell.
+  A new capability in `plugin.toml` is a permission the user has to grant, so say why it is needed.
 - Nothing goes in `src/index.ts` beyond the plugin id.
 
 ## Before you finish
 
-- `npm run typecheck` and `npm run build` pass.
-- Look at the panel in the app with a workspace that has changes; `npm run watch` reloads it on every rebuild.
+- `npm run typecheck` passes.
+- The app loads the plugin: `--plugin-index`, as the README describes, lists it as `On`.
+  The type check does not catch everything the loader rejects.
+- Look at the panel in the app with a workspace that has changes.
 - In a worktree, run `npm install` first.
-  The app loads the plugin from one configured directory, so a build in a worktree reaches the app only if that directory is the worktree; otherwise check the panel from the configured checkout.
+  The app loads the plugin from one configured directory, so a change in a worktree reaches the app only if that directory is the worktree, or the app is started with `--plugin-dir`.
 
 ## Issues
 
